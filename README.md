@@ -42,7 +42,9 @@ Three games, all in the menu:
 - **Treats**: take a treat out of the jar and throw it, or hold it up and the cat stands and begs.
 - **Peekaboo**: hide-and-seek. Only the ears stick out, behind the taskbar or one of your windows. Click to find it, three times.
 
-**A friend for company**, a switch in the same menu, brings a second cat with its own name, coat and outfit. They touch noses, groom each other, play tag, box without claws and sleep in a heap. The menu you get belongs to the cat you right-click.
+**A friend for company**, a switch in the same menu, brings a second cat with its own name, coat and outfit. They touch noses, groom each other, play tag, box without claws and sleep in a heap. They play football with the yarn ball, hunt the same butterfly, play hide-and-seek, ambush each other and walk the taskbar side by side.
+
+They also notice each other. When one gets the zoomies the other joins the chase, a mug pushed off the edge gets a witness, a cat in a box gets its box patted (and sometimes stolen), and petting one can make the other jealous. The friend is always the same cat: switch it off and on again and it comes back with its name, coat and outfit. The menu you get belongs to the cat you right-click.
 
 With several monitors, the cat walks, leaps or drops from one to the next, and you can carry it across.
 
@@ -70,4 +72,4 @@ npm run installer  # the installers for the system you are on, in dist
 
 Every push to `main` builds, installs and opens the cat on Windows, macOS and Linux, and then publishes the installers as the latest release. The last number of the version goes up by itself. To start a new series, such as 1.2, change `version` in `package.json`.
 
-The art is drawn in code in `src/renderer/cat-art.js`, movement is in `cat.js`, behaviour is in `world.js`, the games are in `games.js` and what two cats do together is in `duo.js`. Sound sources are in [CREDITS.md](CREDITS.md).
+The art is drawn in code in `src/renderer/cat-art.js`, movement is in `cat.js`, behaviour is in `world.js`, the games are in `games.js` what two cats do together is in `duo.js`, and how one answers what the other is doing is in `notice.js`. Sound sources are in [CREDITS.md](CREDITS.md).

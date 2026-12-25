@@ -5,6 +5,7 @@ import * as A from './props-art.js';
 import { play } from './audio.js';
 import { games } from './games.js';
 import { duo } from './duo.js';
+import { notice, PLAY } from './notice.js';
 
 const G = 1900, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.random() * a.length | 0], chance = (p) => Math.random() < p;
 const CW = 210, UP = 158, DOWN = 44; // cat canvas, in cat units
@@ -66,7 +67,7 @@ export class World {
     frame().then(frame).then(() => this.desk.ask('go', o.id)).catch(() => false).then((ok) => { if (ok) return; this.crossing = false; this.root.style.visibility = ''; this.crossWait = this.t + 1.5; this.target = null; });
   }
   *goTo(o, speed = 95, along) { // up with a leap, down with a hop, sideways on foot
-    if (this.buddy?.mode === 'held') return; if (!along) { const b = this.mate(); if (b) b.do(b.tagAlong(o)); } // they go together
+    if (this.buddy?.mode === 'held') return; if (!along) { const b = this.buddy; if (this.able(b)) b.do(b.tagAlong(o)); } // they go together
     const c = this.cat, k = c.scale, g = this.geo, touch = (a, b) => Math.abs(a - b) < 3, fast = (x) => (Math.abs(x - c.x) > 420 ? Math.max(speed, 215) : speed); yield* this.stepOut(); if (this.mode === 'air') yield () => this.mode === 'ground';
     const lo = Math.max(0, o.x) + 60, hi = Math.min(g.w, o.x + o.w) - 60, above = touch(o.y + o.h, 0), below = touch(o.y, g.h);
     if ((above || below) && hi - lo > 60) {
@@ -86,10 +87,10 @@ export class World {
     }
   }
   land(s) { this.mode = 'ground'; this.surf = s; this.cat.y = s.y; this.cat.air = false; this.cat.squash.v = clamp(this.vy / 260, 1.2, 5); this.cat.headY.v = clamp(this.vy * .16, 30, 190); this.cat.rot.t = 0; play('land', clamp(this.vy / 1200, .25, 1)); this.vx = this.vy = 0; this.target = null; this.desk.send('track', s.id > 0 ? s.id : 0); }
-  fall(surprised) { if (this.mode === 'air') return; this.mode = 'air'; this.surf = null; this.goal = null; this.target = null; this.vx = this.cat.speed * Math.cos(this.cat.theta) * .6; this.vy = 0; this.cat.speed = 0; this.cat.air = true; this.cat.stop(); this.desk.send('track', 0); this.cat.set('fall', {}, 15); if (surprised) { this.endGames(); this.sink.x = 0; this.ghostT = 0; this.emote('!'); this.leaveBox(); this.brain = this.recover(); this.wait = 0; this.cat.mood = 'alert'; } }
+  fall(surprised) { if (this.mode === 'air') return; this.mode = 'air'; this.surf = null; this.goal = null; this.target = null; this.vx = this.cat.speed * Math.cos(this.cat.theta) * .6; this.vy = 0; this.cat.speed = 0; this.cat.air = true; this.cat.stop(); this.desk.send('track', 0); this.cat.set('fall', {}, 15); if (surprised) { this.endGames(); this.into = ''; this.sink.x = 0; this.ghostT = 0; this.emote('!'); this.leaveBox(); this.brain = this.recover(); this.wait = 0; this.cat.mood = 'alert'; } }
 
   // ---- brain plumbing: yield seconds, or yield a condition ------------------
-  do(gen) { this.endGames(); this.leaving = this.busy = false; this.goal = null; this.lookAt = null; this.ghostT = 0; this.wait = 0; this.cat.stop(); this.cat.mood = 'calm'; this.brain = gen; }
+  do(gen) { this.endGames(); this.leaving = this.busy = false; this.into = ''; this.goal = null; this.lookAt = null; this.ghostT = 0; this.wait = 0; this.cat.stop(); this.cat.mood = 'calm'; this.brain = gen; }
   think(dt) {
     if (this.petting && this.mode === 'ground' && !this.busy) { this.goal = null; return; }
     for (let i = 0; i < 8; i++) {
@@ -118,12 +119,13 @@ export class World {
   *free() {
     for (;;) {
       const den = this.prop('box'); if (den?.home && den.owner === this && !this.cat.inBox) { this.busy = false; yield .3; yield* this.hopIn(den); den.home = false; continue; }
-      const by = this.mate(); if (by && by.surf.id === this.surf?.id && Math.abs(by.cat.x - this.cat.x) < 58 * this.cat.scale) { const s = this.surf, away = Math.sign(this.cat.x - by.cat.x) || pick([-1, 1]), to = this.cat.x + away * rnd(80, 150) * this.cat.scale; yield* this.walkTo(to < s.x1 + 20 || to > s.x2 - 20 ? this.cat.x - away * 150 * this.cat.scale : to, 60); } // a little personal space
+      yield* this.room();
       if (this.prop('fish') && !this.busy) { yield* this.snacks(); continue; }
       const up = !!this.surf?.id, others = this.surfaces.filter((s) => s.id && s.id !== this.surf?.id), tired = 1 - this.energy, w = { wander: 3, hang: 3.2, groom: 1.6, stretch: 1, loaf: 1.8, nap: .3 + tired * 3.4 + (this.night ? 2.5 : 0), visit: 1.1, climb: others.length ? 2.6 : 0, down: up ? 1.5 : 0, zoomies: this.energy * .8, butterfly: .6, yarn: .6, box: up ? 0 : .5, mug: up ? 1.3 : 0, iconSurf: this.settings.icons ? .8 : 0, travel: this.geo.others?.length ? .3 : 0, watch: this.working ? 2.2 : 0, hunt: this.mouseHere && this.mouse.still < 5 && !this.typing ? 2.4 : 0, ...this.duoChoices() };
-      w[this.last] = (w[this.last] || 0) * .15; let r = Math.random() * Object.values(w).reduce((a, b) => a + b, 0), k = 'hang'; for (const n in w) { r -= w[n]; if (r <= 0) { k = n; break; } } this.last = k; this.busy = false; yield* this[k](); this.lookAt = null; this.cat.stop(); this.cat.mood = 'calm'; if (this.mode === 'air') yield () => this.mode === 'ground'; yield rnd(.2, .7);
+      w[this.last] = (w[this.last] || 0) * .15; let r = Math.random() * Object.values(w).reduce((a, b) => a + b, 0), k = 'hang'; for (const n in w) { r -= w[n]; if (r <= 0) { k = n; break; } } this.last = k; this.busy = false; this.into = PLAY.has(k) ? k : ''; if (k !== 'box') this.tell(k); yield* this[k](); this.into = ''; this.lookAt = null; this.cat.stop(); this.cat.mood = 'calm'; if (this.mode === 'air') yield () => this.mode === 'ground'; yield rnd(.2, .7);
     }
   }
+  *room() { const b = this.buddy, k = this.cat.scale, s = this.surf; if (!s || !this.able(b, true, true) || b.surf.id !== s.id || Math.abs(b.cat.x - this.cat.x) >= 58 * k) return; const away = Math.sign(this.cat.x - b.cat.x) || pick([-1, 1]), d = rnd(80, 150) * k, x = b.cat.x + away * d; yield* this.walkTo(x < s.x1 + 20 || x > s.x2 - 20 ? b.cat.x - away * d : x, 60); } // a little personal space
   *wander() { const S = this.surf; for (let i = rnd(1, 3) | 0; i >= 0 && this.surf === S; i--) { yield* this.walkTo(rnd(S.x1, S.x2), rnd(44, 74)); this.lookAt = chance(.5) ? this.glance() : null; yield rnd(.4, 1.6); } }
   glance() { const x = this.cat.x + rnd(-400, 400), y = this.cat.y - rnd(20, 420); return () => [x, y]; }
   *hang() { yield* this.sit(rnd(1.5, 4)); if (chance(.5)) { this.lookAt = this.glance(); yield rnd(.8, 2); this.lookAt = null; } if (chance(.18)) yield* this.meow(); yield rnd(2, 6); }
@@ -131,15 +133,15 @@ export class World {
   *groom() { this.cat.set('sit'); yield .5; for (let i = chance(.5) ? 2 : 1; i > 0; i--) { this.cat.set('groom', {}, 10); yield .3; this.cat.play('groom', 0, ACTS.groom); yield rnd(1.8, 3.2); this.cat.play('wash', 0, ACTS.wash); yield rnd(1.4, 2.6); this.cat.stop(); yield .2; } yield* this.sit(rnd(.6, 1.6)); }
   *stretch() { this.cat.set('stand'); yield .4; this.cat.set('stretch', {}, 6.5); yield 1.7; this.cat.set('stand', {}, 8); yield .5; if (chance(.6)) { this.cat.set('sit'); yield .5; this.cat.play('yawn', 1.95, ACTS.yawn); yield 2.1; } }
   *loaf() { this.cat.set('loaf', {}, 8); yield rnd(3, 6); this.lookAt = chance(.4) ? this.glance() : null; yield rnd(4, 12); }
-  *nap(secs) {
-    const c = this.cat; yield* this.stepOut(); c.set('sit'); yield .5; c.play('yawn', 1.95, ACTS.yawn); yield 2.1; c.set('loaf', {}, 7); yield 1.3; for (const e of [.35, 1, .2]) { c.set('loaf', { eye: e, Hy: -42 + (1 - e) * 6 }, 5); yield .8; }
+  *nap(secs, down) { // down: he is lying there already
+    const c = this.cat; if (!down) { yield* this.stepOut(); yield* this.room(); c.set('sit'); yield .5; c.play('yawn', 1.95, ACTS.yawn); yield 2.1; c.set('loaf', {}, 7); yield 1.3; for (const e of [.35, 1, .2]) { c.set('loaf', { eye: e, Hy: -42 + (1 - e) * 6 }, 5); yield .8; } }
     c.set('sleep', {}, 5); c.mood = 'asleep'; this.asleep = true; const end = this.t + (secs || rnd(45, 130) * (this.night ? 2.5 : 1));
     try { while (this.t < end || this.idle > 200) { yield rnd(2.2, 3.2); this.zzz(); if (chance(.035)) { c.set('belly', { happy: 0 }, 5); yield 1; for (let i = 0; i < 5; i++) { this.zzz(); yield 2.8; } c.set('sleep', {}, 4.5); yield 1.2; } } } finally { this.asleep = false; }
     this.energy = 1; yield* this.wake();
   }
   *wake() { const c = this.cat; this.asleep = false; c.mood = 'calm'; c.set('loaf', { eye: .5 }, 6); yield .9; c.set('loaf', {}, 7); yield .7; yield* this.stretch(); }
   *visit() { const S = this.surf, x = this.mouse.x; if (x < S.x1 || x > S.x2) return yield* this.hang(); yield* this.walkTo(x + pick([-46, 46]), rnd(60, 85)); this.cat.face = Math.sign(x - this.cat.x) || 1; yield* this.sit(1); if (chance(.45)) { yield* this.meow(.6); this.heart(); } yield rnd(2, 5); }
-  *climb() { const o = this.surfaces.filter((s) => s.id && s.id !== this.surf?.id); if (!o.length) return; const s = pick(o); yield* this.jumpTo(s, clamp(this.cat.x + rnd(-300, 300), s.x1 + 40, s.x2 - 40)); if (this.surf?.id) { yield* this.walkTo(rnd(this.surf.x1, this.surf.x2), 50); if (chance(.35 + (1 - this.energy) * .5)) yield* this.nap(); else yield* pick([() => this.loaf(), () => this.groom(), () => this.hang(), () => this.mug()])(); } }
+  *climb() { const o = this.surfaces.filter((s) => s.id && s.id !== this.surf?.id); if (!o.length) return; const s = pick(o); yield* this.jumpTo(s, clamp(this.cat.x + rnd(-300, 300), s.x1 + 40, s.x2 - 40)); if (this.surf?.id) { yield* this.walkTo(rnd(this.surf.x1, this.surf.x2), 50); yield .4; this.into = ''; yield* this.room(); if (chance(.35 + (1 - this.energy) * .5)) yield* this.nap(); else yield* pick([() => this.loaf(), () => this.groom(), () => this.hang(), () => this.mug()])(); } }
   *down() { const S = this.surf; if (!S?.id) return; const L = S.x1 > 60, R = S.x2 < this.geo.w - 60; if (!L && !R) { const x = this.cat.x; this.cat.set('peek'); yield .8; this.cat.set('crouch'); yield .25; this.launch(x + 20, this.geo.floor, this.floor); yield () => this.mode === 'ground'; return yield* this.settle(); }
     const dir = L && R ? (this.cat.x - S.x1 < S.x2 - this.cat.x ? -1 : 1) : L ? -1 : 1; yield* this.walkTo(dir < 0 ? S.x1 : S.x2, 56); if (this.surf !== S && this.surf?.id !== S.id) return; this.cat.face = dir; this.cat.set('peek', {}, 8); this.lookAt = () => [this.cat.x + dir * 40, this.geo.floor]; yield rnd(.8, 1.5); this.cat.set('crouch', {}, 14); yield .3; this.lookAt = null; const fx = clamp(this.cat.x + dir * 90, 40, this.geo.w - 40); this.launch(fx, this.geo.floor, this.floor); yield () => this.mode === 'ground'; yield* this.settle(); }
   *zoomies() { this.cat.set('crouch'); this.cat.mood = 'alert'; this.cat.play('wiggle', .6, ACTS.wiggle); yield .7; const S = this.surf; for (let i = rnd(2, 4) | 0, d = this.cat.x - S.x1 < S.x2 - this.cat.x ? 1 : -1; i > 0 && this.surf === S; i--, d = -d) yield* this.walkTo(d > 0 ? S.x2 - rnd(30, 160) : S.x1 + rnd(30, 160), rnd(280, 360)); this.energy -= .22; yield* this.sit(1.2); this.cat.play('meow', .6, ACTS.meow); yield 1; }
@@ -218,10 +220,11 @@ export class World {
   }
 
   // ---- toys and mischief ----------------------------------------------------
-  drop(kind, x, y, w, h, ox, oy, draw, z, extra = {}) { const o = Object.assign(sprite(w, h, ox, oy, draw, this.cat.scale, z), { kind, x, y, owner: this, vx: 0, vy: 0, born: this.t, r: 12 * this.cat.scale }, extra); this.props.add(o); this.root.append(o.el); o.put(); return o; }
+  drop(kind, x, y, w, h, ox, oy, draw, z, extra = {}) { const o = Object.assign(sprite(w, h, ox, oy, draw, this.cat.scale, z), { kind, x, y, owner: this, gen: this.brain, vx: 0, vy: 0, born: this.t, r: 12 * this.cat.scale }, extra); this.props.add(o); this.root.append(o.el); o.put(); return o; }
   remove(o, quick) { if (!o || o.dying) return; o.dying = quick ? .01 : .3; }
   prop(kind) { for (const o of this.props) if (o.kind === kind && !o.dying) return o; return null; }
   throwBall(x, y, vx, vy) { const b = this.prop('ball'); if (b) { Object.assign(b, { born: this.t }); return b; } play('pop'); return this.drop('ball', x, y, 30, 30, 15, 15, A.yarn, 6, { vx, vy, free: true }); }
+  ballgame() { const b = this.buddy; if (this.busy) return this.join('chase'); if (this.able(b)) this.do(this.rally(b)); else this.do(this.chase()); }
   *yarn() { const d = this.cat.x < this.geo.w / 2 ? 1 : -1; if (!this.prop('ball')) this.throwBall(clamp(this.cat.x + d * rnd(160, 340), 40, this.geo.w - 40), Math.max(40, this.cat.y - 420), d * 60, 0); yield* this.chase(); }
   *chase() {
     const c = this.cat; if (this.asleep) { this.asleep = false; yield* this.wake(); } yield* this.stepOut(); let plays = rnd(4, 8) | 0; const stop = this.t + 70;
@@ -240,15 +243,15 @@ export class World {
   }
   *box() {
     if (this.cat.inBox) return yield* this.boxLife(); if (this.prop('box') && (this.buddy?.cat.inBox || this.prop('box').home)) return yield* this.hang(); this.busy = true; if (this.asleep) yield* this.wake(); if (this.surf?.id) yield* this.down(); const c = this.cat, S = this.surf || this.floor, d = c.x < S.x2 - 220 ? 1 : -1, x = clamp(c.x + d * 165, S.x1 + 70, S.x2 - 70), dr = (g) => { A.boxBack(g); A.boxFront(g); };
-    const o = this.prop('box') || this.drop('box', x, -60, 96, 46, 48, 42, dr, 4, { heavy: true, vy: 200, spring: new Spring(17, .35, 0) }); this.lookAt = () => [o.x, o.y - 20]; c.set('crouch', { wide: 1 }); yield () => o.rest; c.set('stand'); yield .5; yield* this.hopIn(o, true);
+    const o = this.prop('box') || this.drop('box', x, -60, 96, 46, 48, 42, dr, 4, { heavy: true, vy: 200, spring: new Spring(17, .35, 0) }); this.lookAt = () => [o.x, o.y - 20]; c.set('crouch', { wide: 1 }); Object.assign(o, { owner: this, gen: this.brain, leave: 0 }); yield () => o.rest; c.set('stand'); yield .5; yield* this.hopIn(o, true); if (!c.inBox && !o.home) o.leave ||= this.t + 6;
   }
   *hopIn(o, curious) {
     const c = this.cat, gone = () => o.dying || !this.props.has(o); if (this.surf?.id) yield* this.down(); if (!this.surf || gone()) return; const d = Math.sign(o.x - c.x) || 1; yield* this.walkTo(o.x - d * 78 * c.scale, curious ? 60 : 95); c.face = d; this.lookAt = () => [o.x, o.y - 20];
     if (curious) { c.set('peek', { pitch: .1, Hy: -40 }); yield 1; this.emote('?'); yield .7; } c.set('crouch'); c.play('wiggle', .6, ACTS.wiggle); yield .65; if (!this.surf || gone()) { this.busy = false; return; }
     this.launch(o.x, this.floor.y, this.floor); yield () => this.mode === 'ground'; c.x = o.x; c.inBox = true; o.home = false; o.owner = this; o.leave = 0; o.el.style.display = 'none'; this.boxProp = o; o.spring.v = 5; c.set('box', {}, 16); this.lookAt = null; this.busy = false; yield 1.2; yield* this.boxLife();
   }
-  *boxLife() {
-    const c = this.cat; c.set('box', {}, 16); c.mood = 'happy'; const end = this.t + rnd(22, 50); while (this.t < end) { yield rnd(3, 6); const m = Math.random(); if (m < .4) { c.set('box', { hy: -8, my: -12, cy: -14, Hy: -24, tbx: -14, tby: -8, tl: 10, wide: 1 }, 12); yield rnd(.9, 2); c.set('box', {}, 15); yield .5; } else if (m < .6) { c.play('yawn', 1.95, ACTS.yawn); yield 2.2; } else if (m < .7) yield* this.meow(.5); else { this.lookAt = this.glance(); yield 1.6; this.lookAt = null; } }
+  *boxLife(quiet) {
+    const c = this.cat; c.set('box', {}, 16); c.mood = 'happy'; const end = this.t + rnd(22, 50); if (!quiet) { yield rnd(2, 5); this.tell('box'); } while (this.t < end) { yield rnd(3, 6); const m = Math.random(); if (m < .4) { c.set('box', { hy: -8, my: -12, cy: -14, Hy: -24, tbx: -14, tby: -8, tl: 10, wide: 1 }, 12); yield rnd(.9, 2); c.set('box', {}, 15); yield .5; } else if (m < .6) { c.play('yawn', 1.95, ACTS.yawn); yield 2.2; } else if (m < .7) yield* this.meow(.5); else { this.lookAt = this.glance(); yield 1.6; this.lookAt = null; } }
     yield* this.outOfBox();
   }
   // Asked to do something while in his box: he hops out, does it, and then goes back in (see free).
@@ -261,10 +264,14 @@ export class World {
     for (let i = 0; i < 3; i++) { this.lookAt = () => [o.x, o.y - 10]; c.set('bat', {}, 13); yield .35; c.play('bat', .62, ACTS.bat); yield .28; if (this.surf?.id !== S.id) return this.remove(o); play('tap'); if (i < 2) { o.x += d * 7 * k; o.rot = d * .16; yield .12; o.rot = 0; yield .2; c.set('sit', { yaw: .1 }); this.lookAt = null; yield rnd(.7, 1.4); } else { o.on = null; o.vx = d * 95; o.vy = -60; o.vr = d * 5.5; o.fragile = true; } }
     yield .15; c.set('peek', {}, 9); this.lookAt = () => [o.x, o.y]; const T = this.t + 2.5; yield () => o.broken || this.t > T; yield 1.1; this.lookAt = null; c.set('sit'); yield 1; c.set('shy', {}, 9); yield 1.6; yield* this.sit(rnd(1, 3));
   }
+  newFly() { return this.drop('fly', this.geo.w * Math.random(), -30, 28, 28, 14, 14, (g) => A.butterfly(g, 1), 8, { ph: rnd(0, 9), high: 120, fly: true, leave: this.t + 60 }); }
   *butterfly() {
-    const c = this.cat, s = this.cat.scale; yield* this.stepOut(); const o = this.drop('fly', this.geo.w * Math.random(), -30, 28, 28, 14, 14, (g) => A.butterfly(g, 1), 8, { ph: rnd(0, 9), high: 120, fly: true }); o.goal = () => [c.x + Math.cos(c.theta) * 34 * s, c.y - (o.high + 60) * s]; this.lookAt = () => [o.x, o.y]; c.set('sit', { wide: 1 }); c.mood = 'alert'; yield 4.2;
-    for (let i = rnd(2, 4) | 0; i > 0 && this.surf; i--) { if (Math.abs(o.x - c.x) > 20) c.face = Math.sign(o.x - c.x); c.set('crouch', { pitch: -.32, wide: 1 }); c.play('wiggle', 0, ACTS.wiggle); yield rnd(.7, 1.2); if (!this.surf) return this.remove(o); const S = this.surf; c.face = Math.sign(o.x - c.x) || c.face; const to = clamp(o.x - c.face * 30 * s, S.x1 + 30, S.x2 - 30); this.launch(to, S.y, S); this.vy = -Math.sqrt(2 * G * 88 * s); this.vx = clamp((to - c.x) * 1.4, -130, 130); c.set('snatch', {}, 19); yield () => this.vy > -230 || this.mode === 'ground'; if (this.mode === 'air') { c.play('snatch', .3, ACTS.snatch); o.high = rnd(150, 210); yield () => this.vy > 70 || this.mode === 'ground'; if (this.mode === 'air') c.set('fall', { pitch: -.12 }, 13); } yield () => this.mode === 'ground'; yield* this.settle(); c.set('sit', { wide: .6 }); yield rnd(.7, 1.6); o.high = 115; yield 1; }
+    const c = this.cat, s = this.cat.scale; yield* this.stepOut(); const o = this.newFly(); o.goal = () => [c.x + Math.cos(c.theta) * 34 * s, c.y - (o.high + 60) * s]; this.lookAt = () => [o.x, o.y]; c.set('sit', { wide: 1 }); c.mood = 'alert'; yield 4.2;
+    for (let i = rnd(2, 4) | 0; i > 0 && this.surf; i--) { yield* this.leapAt(o); if (!this.surf) return this.remove(o); c.set('sit', { wide: .6 }); yield rnd(.7, 1.6); o.high = 115; yield 1; }
     o.goal = () => [o.x + 260, -160]; o.leave = this.t + 5; yield 2.2; this.lookAt = null; yield* pick([() => this.meow(.5), () => this.sit(1)])();
+  }
+  *leapAt(o) {
+    const c = this.cat, s = c.scale; if (Math.abs(o.x - c.x) > 20) c.face = Math.sign(o.x - c.x); c.set('crouch', { pitch: -.32, wide: 1 }); c.play('wiggle', 0, ACTS.wiggle); yield rnd(.7, 1.2); if (!this.surf) return; const S = this.surf; c.face = Math.sign(o.x - c.x) || c.face; const to = clamp(o.x - c.face * 30 * s, S.x1 + 30, S.x2 - 30); this.launch(to, S.y, S); this.vy = -Math.sqrt(2 * G * 88 * s); this.vx = clamp((to - c.x) * 1.4, -130, 130); c.set('snatch', {}, 19); yield () => this.vy > -230 || this.mode === 'ground'; if (this.mode === 'air') { c.play('snatch', .3, ACTS.snatch); o.high = rnd(150, 210); yield () => this.vy > 70 || this.mode === 'ground'; if (this.mode === 'air') c.set('fall', { pitch: -.12 }, 13); } yield () => this.mode === 'ground'; yield* this.settle(); c.set('sit', { wide: .6 });
   }
   *rideIcon(o, spots) {
     const c = this.cat, s = { id: -1, icon: true, x1: o.x - 20, x2: o.x + 68, y: o.y + 3 }; s.x1 = o.x + 24 - 40 * c.scale; s.x2 = o.x + 24 + 40 * c.scale; yield* this.jumpTo(s, o.x + 24); if (!this.surf?.icon) return; const S = this.surf; c.set('sit'); yield rnd(1, 2); c.set('peek', {}, 9); yield .9;
@@ -281,8 +288,8 @@ export class World {
 
   // ---- entrances and exits --------------------------------------------------
   *arrive() {
-    const first = this.settings.visits < 1, d = new Date(), xmas = d.getMonth() === 11 && (d.getDate() === 24 || d.getDate() === 25); this.surf = this.floor; this.busy = true;
-    if (first || xmas) return yield* this.unwrap(); const s = pick([-1, 1]); this.enter(s < 0 ? -100 : this.geo.w + 100); this.hidden = false; this.cat.snap('stand'); this.cat.theta = s < 0 ? 0 : Math.PI; this.cat.face = -s; yield .6; yield* this.walkTo(this.geo.w / 2 + s * rnd(120, 420), 86, true); this.busy = false; yield* this.sit(.8); yield* this.meow(); this.heart(); yield 2;
+    this.surf = this.floor; this.busy = true; if (this.settings.visits < 1) return yield* this.unwrap(); // a present, only the very first time
+    const s = pick([-1, 1]); this.enter(s < 0 ? -100 : this.geo.w + 100); this.hidden = false; this.cat.snap('stand'); this.cat.theta = s < 0 ? 0 : Math.PI; this.cat.face = -s; yield .6; yield* this.walkTo(this.geo.w / 2 + s * rnd(120, 420), 86, true); this.busy = false; yield* this.sit(.8); yield* this.meow(); this.heart(); yield 2;
   }
   *unwrap() { // a present falls from the sky, and something inside is wriggling
     this.hidden = true; this.busy = true; const k = this.cat.scale, x = this.geo.w * .5; yield 1; const o = this.drop('gift', x, -80, 74, 80, 37, 74, (g) => { A.gift(g); g.translate(0, -39); A.giftLid(g); }, 5, { heavy: true, vy: 100, spring: new Spring(16, .3, 0) }); yield () => o.rest; play('land', 1); yield .9; const T = this.t + 11;
@@ -291,7 +298,7 @@ export class World {
     inside(-12); Object.assign(c.cur, c.over); yield .7; inside(-31, {}, 7); yield .5; c.earTwitch[0] = .6; yield .35; c.earTwitch[1] = .6; yield .5; // first, two ears
     inside(-52, {}, 11); this.lookAt = () => [c.x - 300, c.y - 60]; yield .9; this.lookAt = () => [c.x + 300, c.y - 60]; yield .8; this.lookAt = () => this.headPos(); yield .7; inside(-24, {}, 20); o.spring.v = 2.5; yield .8; // looks left, looks right, sees you, hides
     inside(-50, { tilt: .16 }, 7); yield 1; c.set('box', { hy: -14, my: -22, cy: -34, Hy: -62, tbx: -12, tby: -10, tl: 8, ta: 0, yaw: .04 }, 10); yield .5; yield* this.meow(); yield .3; // then decides that you are all right
-    c.set('box', { hy: -8, my: -12, cy: -18, Hy: -38 }, 20); yield .16; this.launch(x + 105 * Math.max(.7, k), this.geo.floor, this.floor); this.vy = -Math.sqrt(2 * G * 88 * k); this.vx = 105 * Math.max(.7, k) / (2 * -this.vy / G); o.spring.v = 4; yield () => this.vy > -60 || this.mode !== 'air'; this.rim = null; this.el.style.zIndex = ''; yield () => this.mode === 'ground'; yield* this.settle(); this.busy = false; o.leave = this.t + 16;
+    c.set('box', { hy: -8, my: -12, cy: -18, Hy: -38 }, 20); yield .16; this.launch(x + 105 * Math.max(.7, k), this.geo.floor, this.floor); this.vy = -Math.sqrt(2 * G * 88 * k); this.vx = 105 * Math.max(.7, k) / (2 * -this.vy / G); o.spring.v = 4; yield () => this.vy > -60 || this.mode !== 'air'; this.rim = null; this.el.style.zIndex = ''; yield () => this.mode === 'ground'; yield* this.settle(); this.busy = false;
     c.play('shake', .7, ACTS.shake); yield .9; this.lookAt = null; c.play('sniff', 1.8, ACTS.sniff); yield 1.9; yield* this.walkTo(c.x + 70, 46); this.lookAt = this.glance(); yield .9; this.lookAt = null; yield* this.stretch(); c.set('sit'); yield .5; // a new place: shakes off the paper, has a sniff, a stretch
     yield* this.slowBlink((o2, w = 9) => c.set('sit', o2, w)); this.lookAt = null; yield* this.meow(.6); yield* this.nuzzled();
   }
@@ -300,7 +307,7 @@ export class World {
 
   // ---- little things that float ---------------------------------------------
   puff(draw, w, x, y, o) { if (this.fx.length > 90) return; const s = Object.assign(sprite(w, w, w / 2, w / 2, draw, this.cat.scale, 9), { x, y, vx: 0, vy: 0, g: 0, life: 1.4, t: 0, vr: 0, grow: .25, wob: 0 }, o); this.fx.push(s); this.root.append(s.el); s.put(); }
-  headPos() { const c = this.cat, p = c.final; return [c.x + p.Hx * c.scale * c.dir, c.y + (p.Hy + this.sink.x) * c.scale]; }
+  headPos() { const c = this.cat, p = c.final; return [c.x + p.Hx * c.scale * (c.dir ?? 1), c.y + (p.Hy + this.sink.x) * c.scale]; }
   heart(n = 1) { const [x, y] = this.headPos(); for (let i = 0; i < n; i++) this.puff((g) => A.heart(g, 0, 0, .95), 26, x + rnd(-22, 22), y - 30 * this.cat.scale, { vy: -rnd(34, 52), wob: rnd(5, 10), life: 1.7, rot: rnd(-.2, .2) }); }
   glyph(ch, size, o) { const [x, y] = this.headPos(); this.puff((g) => { g.font = `800 ${size}px 'Segoe UI', sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 4.4; g.strokeStyle = '#5a3423'; g.strokeText(ch, 0, 0); g.fillStyle = '#fff3dc'; g.fillText(ch, 0, 0); }, 34, x + o.dx * this.cat.dir, y + o.dy, o); }
   zzz() { this.glyph('z', rnd(13, 19), { dx: 18, dy: -26 * this.cat.scale, vy: -20, vx: 9, life: 2.6, wob: 6 }); }
@@ -317,7 +324,7 @@ export class World {
     // petting: move the cursor over the cat, no click needed
     this.sink.step(dt); const ghost = this.t < this.ghostT || this.seek || this.sink.x > 4 || this.prop('wand'), over = !this.hidden && this.mode === 'ground' && !this.menuOpen && !ghost && !!c.hit(m.x - c.x, m.y - c.y), sp = Math.hypot(m.vx, m.vy); this.over = over;
     this.petAcc = clamp(this.petAcc + (over && sp > 25 && sp < 1600 ? dt : -dt * .7), 0, .9); if (this.petAcc > .45) this.petT = 1; this.petT = Math.max(0, this.petT - dt); const was = this.petting; this.petting = this.petT > 0 && !this.pressed;
-    if (this.petting) { if (!was) { this.heartT = 0; this.petStart = this.t; } this.heartT -= dt; if (this.heartT < 0) { this.heart(); this.heartT = rnd(.45, .8); this.settings.pets++; this.dirty = true; } if (this.t - this.petStart > 6 && !this.asleep && !c.inBox && c.pose !== 'belly' && !this.busy) { c.set('belly', {}, 6); c.play('squirm', 0, ACTS.squirm); } } else if (was) { if (c.pose === 'belly' && !this.asleep) { c.stop(); c.set('sit', {}, 8); } if (this.dirty) { this.dirty = false; this.desk.send('set', { pets: this.settings.pets }); } }
+    if (this.petting) { if (!was) { this.heartT = 0; this.petStart = this.t; } this.heartT -= dt; if (this.heartT < 0) { this.heart(); this.heartT = rnd(.45, .8); this.settings.pets++; this.dirty = true; } if (this.t - this.petStart > 1.6 && !this.told) { this.told = true; this.tell('petted'); } if (this.t - this.petStart > 6 && !this.asleep && !c.inBox && c.pose !== 'belly' && !this.busy) { c.set('belly', {}, 6); c.play('squirm', 0, ACTS.squirm); } } else if (was) { this.told = false; if (c.pose === 'belly' && !this.asleep) { c.stop(); c.set('sit', {}, 8); } if (this.dirty) { this.dirty = false; this.desk.send('set', { pets: this.settings.pets }); } }
     // wiggle the cursor next to him and he can't help it
     const ws = Math.abs(m.vx) > 220 ? Math.sign(m.vx) : 0; if (ws && ws !== this.wigS) { this.wigS = ws; this.wig++; } this.wig = over || this.petting ? 0 : this.wig * Math.exp(-dt / .7);
     if (this.wig > 3 && this.mode === 'ground' && !this.busy && !this.asleep && !this.pressed && !this.menuOpen && !c.inBox && !this.typing && this.t - this.huntT > 10 && Math.hypot(m.x - c.x, m.y - c.y + 30 * c.scale) < 330) { this.wig = 0; this.do(this.hunt(true)); }
@@ -344,15 +351,26 @@ export class World {
 
     this.stepProps(dt); c.step(dt);
   }
+  // Nothing outstays its story. Whatever cuts it short (you pick him up, call him, feed him), what he was using goes away by itself: in how many seconds, or 0 to stay.
+  stray(o) {
+    const w = o.owner, cut = w.brain !== o.gen, k = o.kind;
+    if (k === 'gift') return cut || (!w.hidden && w.rim == null) ? 3.5 : 0; // he is out
+    if (k === 'box') return o.home ? +!!w.dismissed : cut && w.boxProp !== o && w.buddy?.boxProp !== o ? 9 : 0;
+    if (k === 'bowl' || k === 'mug') return cut ? 6 : 0;
+    if (k === 'jar') return this.t - Math.max(o.used || 0, o.born) > 48 ? 1 : 0;
+    if (k === 'ball' || k === 'fish') { if (o.held || o.mouth || o.vx || o.vy || o.still === undefined) o.still = this.t; return this.t - o.still > 30 ? 1 : 0; }
+    return 0;
+  }
   stepProps(dt) {
     const F = this.geo.floor;
     if (this.lead) for (const o of this.props) {
       if (o.dying) { o.dying -= dt; const k = clamp(o.dying / .3); o.sx = o.sy = k; o.a = k; if (o.dying <= 0) { o.el.remove(); this.props.delete(o); continue; } }
-      if (o.leave && this.t > o.leave) this.remove(o);
+      const s = o.leave || o.dying ? 0 : this.stray(o); if (s) o.leave = this.t + s; if (o.leave && this.t > o.leave) this.remove(o);
       if (o.kind === 'wand') this.stepWand(o, dt);
       else if (o.mouth) { const w = o.mouth, [x, y] = w.headPos(), k = w.cat.scale; o.x = x + w.cat.dir * 9 * k; o.y = y + 11 * k; o.rot = w.cat.dir > 0 ? .1 : -.1; }
       else if (o.held) { const k = 1 - Math.exp(-dt * 40); o.x += (this.mouse.x - o.x) * k; o.y += (this.mouse.y - o.y) * k; o.rot += this.mouse.vx * dt * .03; }
-      else if (o.fly) { o.ph += dt; const [gx, gy] = o.goal(), wx = Math.sin(o.ph * 1.7) * 46 + Math.sin(o.ph * 3.1) * 16, wy = Math.sin(o.ph * 2.6) * 24 + Math.sin(o.ph * 9) * 5; o.vx += ((gx + wx - o.x) * 5 - o.vx * 3.6) * dt; o.vy += ((gy + wy - o.y) * 5 - o.vy * 3.6) * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.rot = clamp(o.vx * .002, -.5, .5); o.sx = .3 + .7 * Math.abs(Math.sin(o.ph * 17)); }
+      else if (o.perch) { const q = o.perch, [x, y] = q.headPos(), z = q.cat.scale, tx = x + 3 * z * q.cat.dir, ty = y - 25 * z, k = 1 - Math.exp(-dt * 4.5); o.x += (tx - o.x) * k; o.y += (ty - o.y) * k; o.landed ||= Math.hypot(tx - o.x, ty - o.y) < 2.5; o.ph += dt; o.vx = o.vy = 0; o.rot *= .95; o.sx = o.landed ? .55 + .45 * Math.abs(Math.sin(o.ph * 2.2)) : .3 + .7 * Math.abs(Math.sin(o.ph * 17)); } // sitting on somebody's head
+      else if (o.fly) { o.landed = false; o.ph += dt; const [gx, gy] = o.goal(), wx = Math.sin(o.ph * 1.7) * 46 + Math.sin(o.ph * 3.1) * 16, wy = Math.sin(o.ph * 2.6) * 24 + Math.sin(o.ph * 9) * 5; o.vx += ((gx + wx - o.x) * 5 - o.vx * 3.6) * dt; o.vy += ((gy + wy - o.y) * 5 - o.vy * 3.6) * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.rot = clamp(o.vx * .002, -.5, .5); o.sx = .3 + .7 * Math.abs(Math.sin(o.ph * 17)); }
       else if ((o.kind === 'ball' || o.kind === 'fish') && o.free) { const py = o.y; o.vy += G * .8 * dt; o.x += o.vx * dt; o.y += o.vy * dt; const r = o.r; let S = null; for (const s of this.surfaces) if (o.vy > 0 && py + r <= s.y + 3 && o.y + r >= s.y && o.x > s.x1 && o.x < s.x2 && (!S || s.y < S.y)) S = s; if (!S && o.y + r > F) S = this.floor; if (S) { o.y = S.y - r; if (o.vy > 130) { play('bounce', clamp(o.vy / 900)); o.vy *= o.kind === 'fish' ? -.3 : -.52; } else o.vy = 0; o.vx *= Math.exp(-dt * (o.kind === 'fish' ? 5 : .9)); if (o.kind === 'fish') o.rot *= Math.exp(-dt * 9); if (Math.abs(o.vx) < 7) o.vx = 0; } if (o.x < r) { o.x = r; o.vx = Math.abs(o.vx) * .7; } if (o.x > this.geo.w - r) { o.x = this.geo.w - r; o.vx = -Math.abs(o.vx) * .7; } o.rot += o.vx * dt / r; }
       else if (o.fragile) { o.vy += G * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.rot += o.vr * dt; if (o.y > F && !o.broken) this.shatter(o); }
       else if (o.loose) { o.vy += 1300 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.rot += (o.vr || 0) * dt; if (o.y > F && o.vy > 0) { o.y = F; o.vy *= -.3; o.vx *= .5; o.vr *= .3; if (Math.abs(o.vy) < 60) { o.loose = false; o.rot = Math.round(o.rot / Math.PI) * Math.PI; o.leave = this.t + 9; } } }
@@ -372,24 +390,24 @@ export class World {
   // ---- hands ----------------------------------------------------------------
   under(x, y) {
     const c = this.cat, down = this.sink.x * c.scale; if (this.seek && down > 20 * c.scale) return Math.abs(x - c.x) < 34 * c.scale && y < c.y + 4 && y > c.y + down - 104 * c.scale ? c : null;
-    for (const o of this.props) { if (o.kind === 'fish' && !o.mouth && Math.hypot(x - o.x, y - o.y) < o.r + 7) return o; if (o.kind === 'jar' && Math.abs(x - o.x) < 19 * c.scale && y < o.y && y > o.y - 50 * c.scale) return o; if (o.kind === 'ball' && Math.hypot(x - o.x, y - o.y) < o.r + 7) return o; if (o.kind === 'gift' && !o.opened && Math.abs(x - o.x) < 34 * c.scale && y < o.y && y > o.y - 66 * c.scale) return o; } if (this.t < this.ghostT) return null; if (!this.hidden && c.hit(x - c.x, y - c.y)) return c; if (c.inBox && Math.abs(x - c.x) < 34 * c.scale && y < c.y && y > c.y - 36 * c.scale) return c; return null; }
+    for (const o of this.props) { if (o.kind === 'fish' && !o.mouth && Math.hypot(x - o.x, y - o.y) < o.r + 7) return o; if (o.kind === 'jar' && Math.abs(x - o.x) < 19 * c.scale && y < o.y && y > o.y - 50 * c.scale) return o; if (o.kind === 'ball' && Math.hypot(x - o.x, y - o.y) < o.r + 7) return o; if (o.kind === 'gift' && !o.opened && Math.abs(x - o.x) < 34 * c.scale && y < o.y && y > o.y - 66 * c.scale) return o; } if (this.t < this.ghostT || this.sink.x > 20) return null; if (!this.hidden && c.hit(x - c.x, y - c.y)) return c; if (c.inBox && Math.abs(x - c.x) < 34 * c.scale && y < c.y && y > c.y - 36 * c.scale) return c; return null; }
   press(x, y) { const u = this.under(x, y); this.pressed = u; this.pressAt = [x, y]; if (u && (u.kind === 'ball' || u.kind === 'fish')) { u.held = true; u.free = false; this.desk.send('carry', true); } if (u && u.kind === 'jar') return this.takeTreat(u, x, y); if (u && u.kind === 'gift') u.opened = true; return u; }
   takeTreat(jar, x, y) { // out of the jar and into your hand
     if (jar.left < 1) { this.pressed = null; return jar; } jar.left--; jar.used = this.t; jar.leave = 0; jar.spring.v = 3; jar.paint((g) => A.jar(g, jar.left)); play('pop'); this.pressed = this.drop('fish', x, y, 40, 26, 20, 13, A.fish, 8, { held: true, r: 7 * this.cat.scale }); this.desk.send('carry', true); return this.pressed;
   }
   drag(x, y) { const u = this.pressed; if (this.t - (this.crossT ?? -9) > .25) { this.mouse.nx = x; this.mouse.ny = y; } if (u === this.cat && !this.seek && this.mode !== 'held' && !(this.busy && this.hidden) && Math.hypot(x - this.pressAt[0], y - this.pressAt[1]) > 6) this.pickUp(); }
-  pickUp() { const c = this.cat; this.endGames(); this.asleep = false; this.leaveBox(); this.mode = 'held'; this.surf = null; this.goal = null; this.target = null; this.lookAt = null; this.busy = false; this.brain = null; this.desk.send('carry', true); this.wait = () => this.mode !== 'held'; c.speed = 0; c.held = true; c.air = false; c.mood = 'calm'; c.set('hang', {}, 13); c.play('dangle', 0, ACTS.dangle); this.desk.send('track', 0); }
+  pickUp() { const c = this.cat; this.endGames(); this.into = ''; this.tell('held'); this.asleep = false; this.leaveBox(); this.mode = 'held'; this.surf = null; this.goal = null; this.target = null; this.lookAt = null; this.busy = false; this.brain = null; this.desk.send('carry', true); this.wait = () => this.mode !== 'held'; c.speed = 0; c.held = true; c.air = false; c.mood = 'calm'; c.set('hang', {}, 13); c.play('dangle', 0, ACTS.dangle); this.desk.send('track', 0); }
   release() {
     const u = this.pressed, c = this.cat, m = this.mouse; this.pressed = null; if (!u) return; this.desk.send('carry', false);
     if (u.kind === 'fish') { Object.assign(u, { held: false, free: true, vx: clamp(m.vx, -1300, 1300), vy: clamp(m.vy, -1300, 1000) }); }
-    else if (u.kind === 'ball') { u.held = false; u.free = true; u.vx = clamp(m.vx, -1500, 1500); u.vy = clamp(m.vy, -1500, 1200); u.born = this.t; if (!this.busy) this.do(this.chase()); this.join('chase'); }
+    else if (u.kind === 'ball') { u.held = false; u.free = true; u.vx = clamp(m.vx, -1500, 1500); u.vy = clamp(m.vy, -1500, 1200); u.born = this.t; this.ballgame(); }
     else if (this.mode === 'held') { c.held = false; c.rot.x = c.swing.x; c.swing.x = 0; c.stop(); this.mode = 'air'; c.air = true; this.vx = clamp(m.vx * .8, -1100, 1100); this.vy = clamp(m.vy * .8, -1300, 900); c.set('fall', {}, 14); this.brain = this.recover(); this.wait = 0; }
     else if (u === c && !this.petting) this.poke();
   }
   poke() { if (this.seek) { this.seek.found = true; return; } if (this.busy) return; if (this.cat.inBox) return this.do(this.outOfBox()); if (this.asleep) return this.do(this.sleepy()); this.do(pick([() => this.boop(), () => this.boop(), () => this.shyly(), () => this.nuzzled()])()); }
-  *sleepy() { this.asleep = false; this.cat.set('sleep', { eye: .55, Hy: -25 }, 9); yield 1.1; if (chance(.6)) { this.cat.set('sleep', {}, 5); this.cat.mood = 'asleep'; yield 1; yield* this.nap(rnd(20, 50)); } else yield* this.wake(); }
+  *sleepy() { this.asleep = false; this.cat.set('sleep', { eye: .55, Hy: -25 }, 9); yield 1.1; if (chance(.6)) { this.cat.set('sleep', {}, 5); this.cat.mood = 'asleep'; yield 1; yield* this.nap(rnd(20, 50), true); } else yield* this.wake(); }
   *boop() { this.cat.squash.v = 3; this.cat.set('sit'); this.emote(pick(['!', '♥', '?'])); yield* this.meow(); yield* this.sit(rnd(1.5, 3)); }
   *shyly() { this.cat.set('shy', {}, 12); this.heart(); yield 1.8; yield* this.sit(1.5); }
 }
 
-Object.assign(World.prototype, games, duo);
+Object.assign(World.prototype, games, duo, notice);

@@ -21,6 +21,7 @@ function main() {
   const file = path.join(app.getPath('userData'), 'settings.json');
   const defaults = { name: 'Mochi', coat: 'ginger', wear: 'auto', sex: '', two: false, name2: 'Miso', sex2: '', coat2: 'smoky', wear2: 'none', size: .55, sound: true, icons: true, hideFullscreen: true, private: false, pets: 0, visits: 0, met: null };
   let settings = { ...defaults }; try { settings = { ...defaults, ...JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch {}
+  if (settings.two || settings.name2 !== defaults.name2) settings.met2 = true; // from then on the friend keeps the coat you gave it
   let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 400); };
   const saveNow = () => { clearTimeout(saveT); try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(settings, null, 1)); } catch {} };
   const es = () => (app.getLocale() || 'en').toLowerCase().startsWith('es');
