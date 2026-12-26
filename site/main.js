@@ -26,7 +26,7 @@ const system = async () => {
   if (os === 'win') mine('win', 'Download for Windows');
   else if (os === 'mac') { const chip = await navigator.userAgentData?.getHighEntropyValues?.(['architecture']).then((d) => d.architecture, () => '') || ''; list.prepend($('[data-os="mac-arm"]'), $('[data-os="mac-x64"]')); mine(chip === 'x86' ? 'mac-x64' : 'mac-arm', 'Download for Mac'); if (!chip) { top.href = '#get'; } }
   else if (os === 'linux') { list.prepend($('[data-os="deb"]'), $('[data-os="appimage"]')); $('[data-os="deb"]').classList.add('mine'); say($('span', top), 'Download for Linux'); }
-  else if (os === 'phone') { say($('span', top), 'Get it on your computer'); say($('#get-lead'), 'It lives on computers, so open this page on yours. The first time, it arrives in a present.'); }
+  else if (os === 'phone') { say($('span', top), 'Get it on your computer'); say($('#get-lead'), 'It lives on computers, so open this page on yours.'); $('#get-lead').hidden = false; }
 };
 system();
 
