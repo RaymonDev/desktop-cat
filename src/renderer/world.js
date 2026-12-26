@@ -109,7 +109,7 @@ export class World {
   *sit(secs, over) { this.cat.set('sit', over); this.cat.mood = 'calm'; yield secs; }
   *walkTo(x, speed = 56, free) {
     const S = this.surf; if (!S) { yield () => this.mode === 'ground'; return; } const m = 26 * this.cat.scale; if (!free) x = clamp(x, S.x1 + Math.min(m, (S.x2 - S.x1) / 2), S.x2 - Math.min(m, (S.x2 - S.x1) / 2)); if (Math.abs(x - this.cat.x) < 5) return;
-    const low = this.cat.cur.hy > -25; this.cat.set('stand', speed > 150 ? { yaw: .5, ta: -2.7, pitch: -.05 } : {}, 12); this.cat.face = Math.sign(x - this.cat.x); if (low) yield .2; this.goal = { x, speed: speed * this.pace * (speed < 130 ? this.nat.walk || 1 : 1) }; const T = this.t + 30; yield () => !this.goal || this.t > T; this.goal = null;
+    const low = this.cat.cur.hy > -25; this.cat.set('stand', speed > 190 ? { yaw: .5, ta: -2.7, pitch: -.05 } : {}, 12); this.cat.face = Math.sign(x - this.cat.x); if (low) yield .2; this.goal = { x, speed: speed * this.pace * (speed < 130 ? this.nat.walk || 1 : 1) }; const T = this.t + 30; yield () => !this.goal || this.t > T; this.goal = null;
   }
   launch(x, y, target) { const c = this.cat, h = Math.max(c.y - y, 0) + 40 * c.scale, vy = -Math.sqrt(2 * G * h), T = -vy / G + Math.sqrt(2 * Math.max(1, y - (c.y - h)) / G); this.vx = (x - c.x) / T; this.vy = vy; this.mode = 'air'; this.surf = null; this.target = target; c.air = true; c.speed = 0; this.goal = null; this.desk.send('track', 0); c.stop(); c.set('leap', {}, 17); c.squash.v = -4.2; }
   *jumpTo(s, x) {

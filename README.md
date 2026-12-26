@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/hero.webp" width="100%" alt="Desktop Cat: a grey cat leaps at a butterfly next to a ginger cat, on top of a taskbar">
+  <picture><source media="(max-width: 640px)" srcset="docs/phone/hero.webp"><img src="docs/hero.webp" width="100%" alt="Desktop Cat: a grey cat leaps at a butterfly next to a ginger cat, on top of a taskbar"></picture>
 </p>
 
 <p align="center">
@@ -18,22 +18,20 @@
   <sub>Your system will show a warning the first time. <a href="#install">Here is what to click</a>.</sub>
 </p>
 
-It only runs when you open it, unless you ask it to start with the computer. The first time, it arrives in a present. There is room for up to four.
-
 ## What it does all day
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/nap.webp" width="100%" alt="A siamese cat jumps onto a window and falls asleep; the window is dragged and the cat rides along"></td>
-    <td width="50%"><img src="docs/mug.webp" width="100%" alt="A tuxedo cat taps a mug, looks at you, and pushes it off the edge of a window"></td>
+    <td width="50%"><picture><source media="(max-width: 640px)" srcset="docs/phone/nap.webp"><img src="docs/nap.webp" width="100%" alt="A siamese cat jumps onto a window and falls asleep; the window is dragged and the cat rides along"></picture></td>
+    <td width="50%"><picture><source media="(max-width: 640px)" srcset="docs/phone/mug.webp"><img src="docs/mug.webp" width="100%" alt="A tuxedo cat taps a mug, looks at you, and pushes it off the edge of a window"></picture></td>
   </tr>
   <tr>
     <td>Naps on your windows, and rides along when you move them.</td>
     <td>Pushes mugs off the edge. Checks that you are watching first.</td>
   </tr>
   <tr>
-    <td><img src="docs/hunt.webp" width="100%" alt="A calico cat leaps at the mouse cursor, pulls it down to the taskbar and bats it away"></td>
-    <td><img src="docs/watch.webp" width="100%" alt="A cream cat sits beside the cursor and follows the text being typed with its head"></td>
+    <td><picture><source media="(max-width: 640px)" srcset="docs/phone/hunt.webp"><img src="docs/hunt.webp" width="100%" alt="A calico cat leaps at the mouse cursor, pulls it down to the taskbar and bats it away"></picture></td>
+    <td><picture><source media="(max-width: 640px)" srcset="docs/phone/watch.webp"><img src="docs/watch.webp" width="100%" alt="A cream cat sits beside the cursor and follows the text being typed with its head"></picture></td>
   </tr>
   <tr>
     <td>Hunts your cursor, and drags it down when it catches it. Pull, and it lets go.</td>
@@ -47,16 +45,16 @@ It also chases butterflies, gets the zoomies, climbs into boxes, stretches, wash
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/feathers.webp" width="100%" alt="A ginger cat reaches for a feather wand hanging from the cursor"></td>
-    <td width="50%"><img src="docs/treats.webp" width="100%" alt="A white cat stands up to beg for a fish treat held by the cursor"></td>
+    <td width="50%"><picture><source media="(max-width: 640px)" srcset="docs/phone/feathers.webp"><img src="docs/feathers.webp" width="100%" alt="A ginger cat reaches for a feather wand hanging from the cursor"></picture></td>
+    <td width="50%"><picture><source media="(max-width: 640px)" srcset="docs/phone/treats.webp"><img src="docs/treats.webp" width="100%" alt="A white cat stands up to beg for a fish treat held by the cursor"></picture></td>
   </tr>
   <tr>
     <td><b>Feathers.</b> Swing the wand, let the cat catch it, pull to get it back.</td>
     <td><b>Treats.</b> Throw one from the jar, or hold it up and the cat begs.</td>
   </tr>
   <tr>
-    <td><img src="docs/peekaboo.webp" width="100%" alt="Two ears stick out from behind the taskbar; the cursor finds the cat and it pops up"></td>
-    <td><img src="docs/pet.webp" width="100%" alt="The cursor strokes a cream cat, which purrs and rolls over"></td>
+    <td><picture><source media="(max-width: 640px)" srcset="docs/phone/peekaboo.webp"><img src="docs/peekaboo.webp" width="100%" alt="Two ears stick out from behind the taskbar; the cursor finds the cat and it pops up"></picture></td>
+    <td><picture><source media="(max-width: 640px)" srcset="docs/phone/pet.webp"><img src="docs/pet.webp" width="100%" alt="The cursor strokes a cream cat, which purrs and rolls over"></picture></td>
   </tr>
   <tr>
     <td><b>Peekaboo.</b> Only the ears stick out. Click to find it.</td>
@@ -76,23 +74,23 @@ It also chases butterflies, gets the zoomies, climbs into boxes, stretches, wash
 ## Up to four cats
 
 <p align="center">
-  <img src="docs/four.webp" width="100%" alt="Four cats walk along the taskbar in single file, sit down side by side and lean on each other">
+  <picture><source media="(max-width: 640px)" srcset="docs/phone/four.webp"><img src="docs/four.webp" width="100%" alt="Four cats walk in along the taskbar in single file, sit down side by side next to a scratching post, and walk off"></picture>
 </p>
 
 Add them one by one in the window. Each has its own name, coat and outfit, and you can send any of them home for a while: the same cat comes back.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/bath.webp" width="100%" alt="A grey cat is washing itself; a ginger cat walks over and licks its head"></td>
-    <td width="50%"><img src="docs/zoomies.webp" width="100%" alt="A grey cat starts running, a ginger cat leaps over it and both race back and forth"></td>
+    <td width="50%"><picture><source media="(max-width: 640px)" srcset="docs/phone/bath.webp"><img src="docs/bath.webp" width="100%" alt="A grey cat is washing itself; a ginger cat walks over and licks its head"></picture></td>
+    <td width="50%"><picture><source media="(max-width: 640px)" srcset="docs/phone/zoomies.webp"><img src="docs/zoomies.webp" width="100%" alt="A grey cat starts running, a ginger cat leaps over it and both race back and forth"></picture></td>
   </tr>
   <tr>
     <td>They help each other wash.</td>
     <td>When one gets the zoomies, the others are not going to sit there.</td>
   </tr>
   <tr>
-    <td><img src="docs/football.webp" width="100%" alt="Two cats pass a yarn ball to each other"></td>
-    <td><img src="docs/box.webp" width="100%" alt="A ginger cat pats a box with a grey cat hiding inside, who pops up and startles it"></td>
+    <td><picture><source media="(max-width: 640px)" srcset="docs/phone/football.webp"><img src="docs/football.webp" width="100%" alt="Two cats pass a yarn ball to each other"></picture></td>
+    <td><picture><source media="(max-width: 640px)" srcset="docs/phone/box.webp"><img src="docs/box.webp" width="100%" alt="A ginger cat pats a box with a grey cat hiding inside, who pops up and startles it"></picture></td>
   </tr>
   <tr>
     <td>They play football with the yarn ball.</td>
@@ -116,15 +114,15 @@ Each one can have its own character:
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/bed.webp" width="100%" alt="A dark-masked cat hops into a pink bed, turns round, kneads it and has a wash with one leg in the air"></td>
-    <td width="50%"><img src="docs/scratch.webp" width="100%" alt="A cream cat stretches up and scratches a post, which wobbles"></td>
+    <td width="50%"><picture><source media="(max-width: 640px)" srcset="docs/phone/bed.webp"><img src="docs/bed.webp" width="100%" alt="A dark-masked cat hops into a pink bed, turns round, kneads it and has a wash with one leg in the air"></picture></td>
+    <td width="50%"><picture><source media="(max-width: 640px)" srcset="docs/phone/scratch.webp"><img src="docs/scratch.webp" width="100%" alt="A cream cat stretches up and scratches a post, which wobbles"></picture></td>
   </tr>
   <tr>
     <td><b>Beds.</b> They turn round and round, make biscuits, and settle in.</td>
     <td><b>Scratching posts.</b> With the best seat in the house on top.</td>
   </tr>
   <tr>
-    <td><img src="docs/gift.webp" width="100%" alt="A tuxedo cat walks in with a star in its mouth and leaves it in front of the cursor"></td>
+    <td><picture><source media="(max-width: 640px)" srcset="docs/phone/gift.webp"><img src="docs/gift.webp" width="100%" alt="A tuxedo cat walks in with a star in its mouth and leaves it in front of the cursor"></picture></td>
     <td><img src="docs/photo.png" width="100%" alt="A picture of four cats in a living room, each with its name: one sits, one sleeps in a bed, one lies down and one is in a box"></td>
   </tr>
   <tr>
@@ -141,7 +139,7 @@ Drag the furniture wherever you want it. It stays there, and each monitor keeps 
   <img src="docs/looks.png" width="100%" alt="The eight coats: Ginger, Biscuit, Cloud, Smoky, Tuxedo, Calico, Mocha and Garralina">
 </p>
 
-There are eight coats, and an editor to make your own cat: the pattern, every colour, and the socks. The last one, Garralina, is a real cat, ear notch and all.
+There are eight coats, and an editor to make your own cat: the pattern, every colour, and the socks.
 
 <p align="center">
   <img src="docs/app.png" width="100%" alt="The window, with four cats: name, character, coat and outfit of the one that is selected">

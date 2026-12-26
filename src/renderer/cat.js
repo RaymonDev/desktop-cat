@@ -19,7 +19,7 @@ export class Cat {
     this.x = 0; this.y = 0; this.scale = 1.05; this.coat = 'ginger'; this.wear = null;
     this.cur = { ...POSES.sit }; this.vel = Object.fromEntries(KEYS.map((k) => [k, 0]));
     this.pose = 'sit'; this.over = {}; this.stiff = 11; this.act = null; this.time = 0;
-    this.speed = 0; this.phase = 0; this.gait = 0; this.run = 0;
+    this.speed = 0; this.phase = 0; this.gait = 0; this.trot = 0; this.run = 0;
     this.face = 1; this.theta = 0; // 0 = right, PI = left
     this.look = { x: 0, y: 0, tx: 0, ty: 0 }; this.blinkT = 2; this.blink = 0; this.blinkA = -1;
     this.tail = new Float32Array(9); this.tailV = new Float32Array(9); this.mood = 'calm';
@@ -44,10 +44,10 @@ export class Cat {
     // turning: constant-ish angular sweep, eased by a spring that cannot overshoot
     const goal = this.face > 0 ? 0 : Math.PI; this.thetaV = (this.thetaV || 0) + (170 * (goal - this.theta) - 26 * (this.thetaV || 0)) * dt; this.theta = clamp(this.theta + this.thetaV * dt, 0, Math.PI);
 
-    // gait
+    // gait: a walk, a trot when in a hurry (legs in diagonal pairs, back level), and a gallop only when really running
     const v = Math.abs(this.speed), s = this.scale; const moving = v > 4 ? 1 : 0;
-    this.gait += (moving - this.gait) * (1 - Math.exp(-dt * 10)); this.run += ((v > 120 ? 1 : 0) - this.run) * (1 - Math.exp(-dt * 9));
-    this.duty = lerp(.62, .4, this.run); this.stride = lerp(clamp(6 + v * .055, 6, 10.5), 17, this.run);
+    this.gait += (moving - this.gait) * (1 - Math.exp(-dt * 10)); this.trot += ((v > 96 ? 1 : 0) - this.trot) * (1 - Math.exp(-dt * 7)); this.run += ((v > 190 ? 1 : 0) - this.run) * (1 - Math.exp(-dt * 9));
+    this.duty = lerp(lerp(.62, .5, this.trot), .4, this.run); this.stride = lerp(lerp(clamp(6 + v * .055, 6, 10.5), clamp(8.5 + v * .042, 11, 16), this.trot), 17, this.run);
     this.phase += dt * v * this.duty / (2 * this.stride * s);
 
     // follow-through
@@ -72,19 +72,19 @@ export class Cat {
 
   // Layers everything into the numbers that get drawn.
   compose() {
-    const p = { ...this.cur }, g = this.gait, r = this.run, S = this.stride, D = this.duty;
+    const p = { ...this.cur }, g = this.gait, r = this.run, q = this.trot * (1 - r), S = this.stride, D = this.duty;
     if (g > .002) {
-      const offs = [[0, 0, 'bn'], [.25, .52, 'fn'], [.5, .1, 'bf'], [.75, .62, 'ff']];
-      for (const [wo, ro, leg] of offs) {
-        const ph = frac(this.phase - lerp(wo, ro, r)); let x, y = 0;
+      const offs = [[0, 0, 0, 'bn'], [.25, .5, .52, 'fn'], [.5, .5, .1, 'bf'], [.75, 1, .62, 'ff']];
+      for (const [wo, to, ro, leg] of offs) {
+        const ph = frac(this.phase - lerp(lerp(wo, to, this.trot), ro, r)); let x, y = 0;
         if (ph < D) x = lerp(S, -S, ph / D);
-        else { const u = (ph - D) / (1 - D), m = -2 * S * (1 - D) / D, u2 = u * u, u3 = u2 * u; x = (2 * u3 - 3 * u2 + 1) * -S + (u3 - 2 * u2 + u) * m + (-2 * u3 + 3 * u2) * S + (u3 - u2) * m; y = -Math.sin(Math.PI * u) * lerp(5.6, 9, r); }
+        else { const u = (ph - D) / (1 - D), m = -2 * S * (1 - D) / D, u2 = u * u, u3 = u2 * u; x = (2 * u3 - 3 * u2 + 1) * -S + (u3 - 2 * u2 + u) * m + (-2 * u3 + 3 * u2) * S + (u3 - u2) * m; y = -Math.sin(Math.PI * u) * lerp(lerp(5.6, 7.4, q), 9, r); }
         p[leg + 'x'] += x * g; p[leg + 'y'] += y * g;
       }
-      const a = TAU * this.phase, bob = -Math.abs(Math.sin(a)) * 1.5 * (1 - r), e = Math.sin(a + .6), hop = (-3.2 - 3.4 * Math.sin(a * 1 - .7)) * r;
+      const a = TAU * this.phase, bob = (-Math.abs(Math.sin(a)) * 1.5 * (1 - q) + (Math.cos(a * 2 - .5) - 1) * 1.15 * q) * (1 - r), e = Math.sin(a + .6), hop = (-3.2 - 3.4 * Math.sin(a * 1 - .7)) * r;
       p.hy += (bob + hop - e * 1.6 * r) * g; p.my += (bob * .9 + hop * 1.1) * g; p.cy += (bob + hop + e * 1.6 * r) * g;
       p.hx -= 4 * e * r * g; p.cx += 4.5 * e * r * g; p.tbx -= 4 * e * r * g; p.tby += (bob + hop - e * 1.6 * r) * g; p.hy += Math.sin(a * 2) * .5 * g * (1 - r); 
-      p.Hx += (Math.sin(a * 2 - .9) * .9 * (1 - r) + 4.5 * e * r) * g; p.Hy += (-Math.abs(Math.sin(a - .45)) * 1.7 * (1 - r) + hop * .8 + 2 * r) * g; p.tilt += Math.sin(a * 2 - 1.2) * .016 * g; p.ta += .55 * r * g * -1;
+      p.Hx += (Math.sin(a * 2 - .9) * (.9 - .5 * q) * (1 - r) + 4.5 * e * r) * g; p.Hy += ((-Math.abs(Math.sin(a - .45)) * 1.7 * (1 - q) + (Math.cos(a * 2 - 1.3) - 1) * .8 * q) * (1 - r) + hop * .8 + 2 * r) * g; p.tilt += Math.sin(a * 2 - 1.2) * .016 * (1 - q * .5) * g; p.ta += .55 * r * g * -1;
     }
     p.Hx += this.headX.x; p.Hy += this.headY.x; p.earL += this.ears.x - this.earTwitch[0]; p.earR += this.ears.x - this.earTwitch[1];
     if (this.act) { const a = this.act, q = { ...p }; a.fn(q, a.t); const k = ease(a.w); for (const n of KEYS) p[n] = lerp(p[n], q[n], k); }
