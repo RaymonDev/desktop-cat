@@ -1,7 +1,7 @@
 // The cats of the app, living on a web page. src/renderer/world.js does the thinking; this file is
 // their desktop: it tells them where the windows are, moves the hands, and keeps the time.
-import { World } from '../src/renderer/world.js';
-import { kick, start, stop } from './loop.js';
+import { LOOK, World } from '../src/renderer/world.js';
+import { kick, load, start, stop } from './loop.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), pick = (a) => a[Math.random() * a.length | 0], $ = (s) => document.querySelector(s);
 const TOGETHER = { tag: 'play tag', rally: 'play football', spar: 'box', lick: 'wash each other', patrol: 'go for a walk', nose: 'say hello' };
@@ -10,7 +10,7 @@ export class Pets {
   constructor({ still, onShelf, onFound }) {
     this.stage = $('#stage'); this.walkers = $('#walkers'); this.hands = $('#hands'); this.bar = $('#bar'); this.still = still; this.onShelf = onShelf; this.onFound = onFound;
     this.cats = []; this.ledges = []; this.list = []; this.mouse = { x: -999, y: -999 }; this.sy = -1; this.stale = true; this.away = true; this.last = 0; this.active = performance.now(); this.idle = 0;
-    const small = innerWidth < 760; this.settings = {
+    LOOK.sharp = 2; const small = innerWidth < 760; this.settings = {
       cats: [{ in: true, name: 'Mochi', coat: 'ginger', wear: 'auto', sex: '', nature: 'cuddly', fur: null }, { in: true, name: 'Garralina', coat: 'garralina', wear: 'none', sex: 'f', nature: 'easy', fur: null }, { in: !small, name: 'Tofu', coat: 'calico', wear: 'bow', sex: '', nature: 'shy', fur: null }, { in: false, name: 'Bean', coat: 'own', wear: 'none', sex: '', nature: 'easy', fur: null }],
       size: small ? .52 : clamp(innerWidth / 2100, .6, .74), sound: false, icons: false, paws: false, pets: 0, visits: 5, nextGift: Date.now() + 15e4, shelf: {},
       things: [{ id: 1, kind: 'bed', color: 'rose', screen: 1, x: small ? .17 : .1 }, { id: 2, kind: 'post', color: 'sky', screen: 1, x: small ? .88 : .925 }],
@@ -133,9 +133,9 @@ export class Pets {
 
   // ---- the frame ---------------------------------------------------------------------------------
   frame(now) {
-    const l = this.cats; if (!l.length) return; const dt = (now - this.last) / 1000, moved = this.stale || scrollY !== this.sy, busy = moved || this.held;
-    const pace = busy ? 0 : l.every((c) => c.asleep && !c.petting && !c.fx.some((f) => f.vx > 20)) ? 1000 / 21 : l.every((c) => c.calm) ? 1000 / 31 : 0;
-    if (dt < 1 / 160 || dt * 1000 < pace - 8) return pace - dt * 1000; this.last = now; // the full frame rate only while somebody is really moving
+    const l = this.cats; if (!l.length) return; const dt = (now - this.last) / 1000, moved = this.stale || scrollY !== this.sy;
+    const pace = this.held || this.stale ? 0 : load * (moved ? 1000 / 36 : l.every((c) => c.asleep && !c.petting && !c.fx.some((f) => f.vx > 20)) ? 1000 / 21 : l.every((c) => c.calm) ? 1000 / 31 : 1000 / 60);
+    if (dt < 1 / 160 || dt * 1000 < pace - 8) return pace - dt * 1000; this.last = now; // sixty or so while somebody is really moving, however fast the screen is
     if (this.stale) this.measure(); else if (moved) this.box(); this.nap(now); this.climb(now, moved); this.draw(Math.min(dt, .05), moved, now);
     const m = this.mouse, hot = !!this.held || (m.x > -900 && !!this.over(m.x, m.y)); if (hot !== this.hot) { this.hot = hot; this.hands.classList.toggle('hot', hot); }
     const f = l[0].prop('find'); if (f && !f.mouth && !f.dying && !this.found) { this.found = true; this.onFound(f.by, f.item); } else if (!f) this.found = false;
@@ -144,7 +144,8 @@ export class Pets {
   draw(dt, moved, now = 0) {
     const l = this.cats, m = this.mouse, by = (id) => this.list.find((r) => r.id === id);
     for (const c of l) { const id = c.surf?.id > 0 ? c.surf.id : 0; c.tick({ x: m.x, y: m.y, id, r: id ? by(id) : undefined }); if (moved) c.setWindows(this.list); } for (const c of l) c.step(dt);
-    const sy = this.sy; for (const c of l) if (moved || !c.calm || now - (c.drawn || 0) > (c.asleep ? 45 : 30)) { c.drawn = now; c.render(); this.put(c.el, c.mode === 'ground' && c.surf?.id > 0, sy); } for (const o of l[0]?.props || []) if (typeof o.on === 'number' || o.wasOn) { o.wasOn = true; this.put(o.el, o.on > 0, sy); }
+    const sy = this.sy; for (const c of l) { const redraw = !now || now - (c.drawn || 0) > load * (c.asleep ? 45 : c.calm ? 30 : 12); // following your hand is one thing, being drawn again is another
+      if (!redraw && !moved && !this.held) continue; if (redraw) c.drawn = now; c.render(redraw); this.put(c.el, c.mode === 'ground' && c.surf?.id > 0, sy); } for (const o of l[0]?.props || []) if (typeof o.on === 'number' || o.wasOn) { o.wasOn = true; this.put(o.el, o.on > 0, sy); }
   }
   put(el, onPage, sy) { if (el.onPage !== onPage) { el.onPage = onPage; (onPage ? this.walkers : this.stage).append(el); el.style.translate = ''; } if (onPage) el.style.translate = `0px ${sy}px`; }
   // You stopped scrolling and nobody is up on a window: somebody will want the best seat.

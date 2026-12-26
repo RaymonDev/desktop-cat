@@ -95,7 +95,23 @@ export function mix(a, b, t, out = {}) { for (const k in b) out[k] = lerp(a[k], 
 function bez(p0, p1, p2, t) { const u = 1 - t; return u * u * p0 + 2 * u * t * p1 + t * t * p2; }
 // A shape is a function that traces itself onto the context. (Not Path2D: hundreds
 // per frame is native memory the garbage collector never notices.)
-const sweep = (pts, grow) => (g) => { for (let i = 0; i < pts.length; i++) { const q = pts[i], R = Math.max(.1, q[2] + grow); g.moveTo(q[0] + R, q[1]); g.arc(q[0], q[1], R, 0, TAU); } };
+// Only the circles that matter are traced, with straight tangents in between: the same shape
+// to within a twentieth of a unit, for a fraction of the work.
+function bones(pts) {
+  if (pts.bones) return pts.bones; const n = pts.length - 1, o = [pts[0]]; let i = 0;
+  while (i < n) {
+    let j = i + 1; for (; j < n; j++) { const a = pts[i], b = pts[j + 1], m = pts[(i + j + 1) >> 1], u = ((i + j + 1 >> 1) - i) / (j + 1 - i), dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1; if (Math.abs((m[0] - a[0]) * dy - (m[1] - a[1]) * dx) / d > .05 || Math.abs(lerp(a[2], b[2], u) - m[2]) > .05) break; }
+    o.push(pts[i = j]);
+  }
+  return pts.bones = o;
+}
+const sweep = (pts, grow) => (g) => {
+  let p = null, r = 0; for (const q of bones(pts)) {
+    const R = Math.max(.1, q[2] + grow); g.moveTo(q[0] + R, q[1]); g.arc(q[0], q[1], R, 0, TAU);
+    if (p) { const dx = q[0] - p[0], dy = q[1] - p[1], d = Math.hypot(dx, dy), s = (r - R) / d; if (d > .01 && Math.abs(s) < 1) { const c = Math.sqrt(1 - s * s), ux = dx / d, uy = dy / d, ax = ux * s - uy * c, ay = uy * s + ux * c, bx = ux * s + uy * c, by = uy * s - ux * c; g.moveTo(p[0] + ax * r, p[1] + ay * r); g.lineTo(p[0] + bx * r, p[1] + by * r); g.lineTo(q[0] + bx * R, q[1] + by * R); g.lineTo(q[0] + ax * R, q[1] + ay * R); g.closePath(); } }
+    p = q; r = R;
+  }
+};
 const fillS = (g, s, c) => { g.fillStyle = c; g.beginPath(); s(g); g.fill(); };
 const strokeS = (g, s) => { g.beginPath(); s(g); g.stroke(); };
 const clipS = (g, s) => { g.beginPath(); s(g); g.clip(); };
@@ -108,7 +124,7 @@ function curve(x0, y0, r0, x1, y1, r1, x2, y2, r2, n = 26) {
 // Colours that melt into each other along a sweep: 48 steps, mixed once.
 const blends = {};
 const blend = (l, t) => { const key = l.join(), q = blends[key] ||= Array.from({ length: 48 }, (_, i) => { const u = i / 47 * (l.length - 1), k = Math.min(l.length - 2, u | 0); return mixHex(l[k], l[k + 1], u - k); }); return q[Math.round(clamp(t) * 47)]; };
-const melt = (g, pts, l, from = 0, to = 1) => { for (let i = 0; i < pts.length; i++) { const q = pts[i]; g.fillStyle = blend(l, (i / (pts.length - 1) - from) / (to - from)); ell(g, q[0], q[1], q[2] + .4, q[2] + .4); g.fill(); } };
+const melt = (g, pts, l, from = 0, to = 1) => { const n = pts.length, c = (i) => blend(l, (i / (n - 1) - from) / (to - from)); for (let i = 0, j; i < n; i = j) { const k = c(i); for (j = i + 1; j < n && c(j) === k; j++); fillS(g, sweep(j - i === n ? pts : pts.slice(i, j), .4), k); } }; // a stretch of one colour goes in one go
 const ell = (g, x, y, rx, ry, rot = 0) => { g.beginPath(); g.ellipse(x, y, Math.max(.01, rx), Math.max(.01, ry), rot, 0, TAU); };
 
 function bodyPts(p) {
@@ -310,7 +326,7 @@ function drawHead(g, p, C, f) {
   }
   const mz = proj(0, .5);
   if (C.mask) { // copied from her photo: soft brown brows, a dark forehead, and the mask, which runs down to the nose on one side only
-    const spots = (l, from, to, n) => { for (let d = n; d >= 0; d--) { g.fillStyle = blend([to, from], d / (n + 1)); for (const [lon, lat, rx, ry, rot] of l) { const e = proj(lon * m, lat), k = lerp(.72, 1, e[2]); ell(g, e[0], e[1], (rx + d) * k, ry + d, (rot || 0) * m); g.fill(); } } };
+    const spots = (l, from, to, n) => { for (let d = n; d >= 0; d--) { g.fillStyle = blend([to, from], d / (n + 1)); g.beginPath(); for (const [lon, lat, rx, ry, rot = 0] of l) { const e = proj(lon * m, lat), k = lerp(.72, 1, e[2]), R = (rx + d) * k; g.moveTo(e[0] + R * Math.cos(rot * m), e[1] + R * Math.sin(rot * m)); g.ellipse(e[0], e[1], R, ry + d, rot * m, 0, TAU); } g.fill(); } };
     { const a = proj(0, -.62); for (let d = 0; d < 6; d++) { g.fillStyle = blend([C.cheek, C.crown], (d + 1) / 6); ell(g, a[0], a[1], 36 - d * 1.2, 28.5 - d * 1.7); g.fill(); } }
     spots([[-.92, -.6, 5, 3, -.5], [.92, -.6, 5, 3, .5]], C.crown, C.brow, 4);
     spots([[-.5, .1, 9.6, 9.6], [.5, .1, 9.2, 9], [-.72, .02, 7, 7.4], [.7, 0, 6.4, 6.6], [0, -.12, 9, 8], [-.04, -.62, 3.4, 9], [-.24, .32, 8.4, 5.4]], C.crown, C.mask, 5);

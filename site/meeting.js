@@ -36,7 +36,7 @@ class Room {
   constructor(el) {
     const name = el.dataset.tile; Object.assign(this, { el, name, ...ROOMS[name], cat: new Cat(), x: 190, scale: S, down: 0, fx: [], look: null, near: false, wait: 0 }); this.cat.scale = 1; this.cat.coat = this.coat; this.f = dress(this.wear); this.run = SCRIPT[name](this); this.cat.snap('sit'); this.run.next(); this.scaleTo = this.scale; this.downTo = this.down;
     const box = el.closest('.tile'); box.addEventListener('pointerenter', () => { this.near = true; if (name === 'shy') this.downTo = 150; }); box.addEventListener('pointerleave', () => { this.near = false; });
-    for (let i = 0; i < 90; i++) this.step(1 / 30); this.draw(); if (calmly) { if (name === 'shy') { this.down = 78; this.draw(); } } else whileSeen(el, 30, (dt) => { this.step(dt); this.draw(); });
+    for (let i = 0; i < 90; i++) this.step(1 / 30); this.draw(); if (calmly) { if (name === 'shy') { this.down = 78; this.draw(); } } else whileSeen(el, 24, (dt) => { this.step(dt); this.draw(); });
   }
   puff(kind) { const p = this.cat.final; this.fx.push({ kind, x: this.x + (p.Hx + rnd(-22, 22)) * this.scale, y: (p.Hy - 22) * this.scale + this.down, t: 0, a: rnd(-.25, .25) }); }
   step(dt) {

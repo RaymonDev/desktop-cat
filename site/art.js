@@ -9,9 +9,9 @@ export const dress = (wear) => ({ hat: wear === 'santa' ? A.santaHat : wear === 
 
 // Gives the canvas as many pixels as it shows, and hands over (g, width, height) in CSS pixels.
 export function paint(c, fn) {
-  const w = c.clientWidth || +c.getAttribute('width'), h = c.clientHeight || +c.getAttribute('height'), d = Math.min(3, window.devicePixelRatio || 1);
+  const w = c.clientWidth || +c.getAttribute('width'), h = c.clientHeight || +c.getAttribute('height'), d = Math.min(2, window.devicePixelRatio || 1);
   if (!w || !h) return; const W = Math.round(w * d), H = Math.round(h * d); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
-  const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.setTransform(d, 0, 0, d, 0, 0); fn(g, w, h);
+  const g = c.getContext('2d', { willReadFrequently: true }); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.setTransform(d, 0, 0, d, 0, 0); fn(g, w, h);
 }
 // Only the head, as big as fits: the body is folded up behind it.
 const HEAD = { ...POSES.sit, yaw: 0, hr: 2, mr: 2, cr: 2, legs: 0, haunch: 0, hindpaw: 0, tl: .1, tfront: 0 }; for (const k of ['hx', 'mx', 'cx', 'tbx', 'fnx', 'ffx', 'bnx', 'bfx']) HEAD[k] = HEAD.Hx; for (const k of ['hy', 'my', 'cy', 'tby', 'fny', 'ffy', 'bny', 'bfy']) HEAD[k] = HEAD.Hy + 8;
