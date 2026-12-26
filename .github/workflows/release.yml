@@ -6,9 +6,9 @@ name: Release
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'docs/**']
+    paths-ignore: ['**.md', 'docs/**', 'site/**', 'scripts/site.mjs']
   pull_request:
-    paths-ignore: ['**.md', 'docs/**']
+    paths-ignore: ['**.md', 'docs/**', 'site/**', 'scripts/site.mjs']
   workflow_dispatch:
 
 permissions:

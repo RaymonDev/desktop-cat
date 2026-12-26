@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Desktop Cat: tiny cats that live on top of your windows</title>
+<meta name="description" content="A free, open source app for Windows, macOS and Linux. Tiny cats walk along your taskbar, nap on your windows, watch you work and push mugs off the edge.">
+<link rel="canonical" href="https://raymondev.github.io/desktop-cat/">
+<meta name="theme-color" content="#fbefda">
+<meta name="color-scheme" content="light">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Desktop Cat">
+<meta property="og:title" content="Desktop Cat: tiny cats that live on top of your windows">
+<meta property="og:description" content="They walk along your taskbar, nap on your windows, watch you work and push mugs off the edge. Free and open source.">
+<meta property="og:url" content="https://raymondev.github.io/desktop-cat/">
+<meta property="og:image" content="https://raymondev.github.io/desktop-cat/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="A window that says Desktop Cat, with a grey cat and a ginger cat sitting on a taskbar.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="site.css">
+<script defer src="site.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+
+<!-- The wallpaper. It goes from morning to night as you scroll (day.js). -->
+<div id="wall" aria-hidden="true">
+  <i id="eve"></i>
+  <i id="night"></i>
+  <svg id="stars" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><g fill="#fff0c8"><path d="m150 130 4 11 11 4-11 4-4 11-4-11-11-4 11-4zM1420 90l5 13 13 5-13 5-5 13-5-13-13-5 13-5zM1010 210l3 9 9 3-9 3-3 9-3-9-9-3 9-3zM60 420l3 9 9 3-9 3-3 9-3-9-9-3 9-3zM1540 380l3 9 9 3-9 3-3 9-3-9-9-3 9-3z"/><circle cx="320" cy="80" r="2.4"/><circle cx="470" cy="190" r="2"/><circle cx="640" cy="70" r="2.6"/><circle cx="820" cy="140" r="2"/><circle cx="930" cy="50" r="2"/><circle cx="1180" cy="130" r="2.4"/><circle cx="1300" cy="250" r="2"/><circle cx="230" cy="280" r="2.2"/><circle cx="1500" cy="220" r="2"/><circle cx="90" cy="230" r="2"/><circle cx="560" cy="320" r="1.8"/><circle cx="1110" cy="330" r="1.8"/></g></svg>
+  <i id="sun"></i>
+  <i id="moon"></i>
+  <div id="clouds">
+    <svg class="cloud a" viewBox="0 0 130 56"><path d="M20 54a18 18 0 0 1 2-36 26 26 0 0 1 48-4 22 22 0 0 1 36 12 14 14 0 0 1 4 28z"/></svg>
+    <svg class="cloud b" viewBox="0 0 130 56"><path d="M20 54a18 18 0 0 1 2-36 26 26 0 0 1 48-4 22 22 0 0 1 36 12 14 14 0 0 1 4 28z"/></svg>
+  </div>
+  <!-- The same hills three times, by day, at dusk and by night: the colours are in style.css. -->
+  <svg class="land" viewBox="0 0 1600 520" preserveAspectRatio="xMidYMax slice">
+    <g id="hills">
+      <path fill="var(--h1)" d="M0 250C180 150 360 130 560 190s330 80 520 10 360-90 520-10v330H0z"/>
+      <g fill="var(--t1)"><circle cx="392" cy="176" r="30"/><circle cx="352" cy="190" r="22"/><circle cx="1290" cy="150" r="26"/></g>
+      <path fill="var(--h2)" d="M0 330c220-90 420-60 640-10s420 50 600-20 260-50 360-20v240H0z"/>
+      <g fill="var(--t2)"><circle cx="1130" cy="268" r="38"/><circle cx="1176" cy="286" r="28"/><circle cx="188" cy="262" r="34"/></g>
+      <path fill="var(--w1)" d="M1322 244h104v74h-104z"/><path fill="var(--w2)" d="m1306 250 68-54 68 54z"/><path fill="var(--w3)" d="M1402 206h14v26h-14zM1386 278h24v40h-24z"/><path fill="var(--pane)" d="M1338 266h30v28h-30z"/><path fill="none" stroke="var(--w3)" stroke-width="3" d="M1338 266h30v28h-30zM1353 266v28M1338 280h30"/>
+      <path fill="var(--h3)" d="M0 420c260-80 500-70 780-20s540 30 820-40v160H0z"/>
+      <g fill="var(--f)"><circle cx="120" cy="450" r="3.4"/><circle cx="210" cy="470" r="3"/><circle cx="330" cy="436" r="3.4"/><circle cx="505" cy="462" r="3"/><circle cx="640" cy="440" r="3.4"/><circle cx="770" cy="476" r="3"/><circle cx="905" cy="452" r="3.4"/><circle cx="1050" cy="470" r="3"/><circle cx="1190" cy="440" r="3.4"/><circle cx="1330" cy="462" r="3"/><circle cx="1460" cy="430" r="3.4"/><circle cx="1540" cy="468" r="3"/></g>
+    </g>
+  </svg>
+  <svg class="land dusk" viewBox="0 0 1600 520" preserveAspectRatio="xMidYMax slice"><use href="#hills"/></svg>
+  <svg class="land dark" viewBox="0 0 1600 520" preserveAspectRatio="xMidYMax slice"><use href="#hills"/></svg>
+</div>
+
+<main id="main">
+
+<section id="top" class="scene hero" data-time="8.5" data-sky="0">
+  <h1 class="mark" data-letters>Desktop Cat</h1>
+  <p class="pitch">Tiny cats that live on top of your windows.</p>
+
+  <div class="win dialog" data-ledge style="--bar: var(--ginger)">
+    <div class="tbar"><b>Somebody is at the door</b></div>
+    <div class="pane">
+      <canvas id="caller" class="art" width="150" height="132" aria-hidden="true"></canvas>
+      <div>
+        <h2>A cat would like to move in.</h2>
+        <p>It will walk along your taskbar, nap on your windows, hunt your cursor and push mugs off the edge while looking you in the eye.</p>
+        <p class="acts"><a class="btn main" id="dl" href="#get"><span>Download</span></a> <a class="btn" href="#get">All systems</a></p>
+        <p class="small">Free and open source. It only runs when you open it, unless you ask it to start with the computer.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="win readme" data-ledge style="--bar: var(--sun)">
+    <div class="tbar"><b>Read me</b></div>
+    <div class="pane">
+      <p><b>The cats on this page are the real ones.</b> <span class="if-mouse">Stroke them with the cursor, pick them up, throw them.</span><span class="if-touch">Tap them, or hold one and carry it around.</span></p>
+      <p><button class="btn" type="button" data-toy="yarn"><canvas class="art" data-art="yarn" width="26" height="26" aria-hidden="true"></canvas>Throw the yarn</button></p>
+    </div>
+  </div>
+</section>
+
+<section id="day" class="scene day" data-time="10.2" data-sky=".1">
+  <div class="say">
+    <h2>They already have plans for today.</h2>
+    <p>Tick something and a cat on this page will go and do it. On your desktop they do all this when they feel like it.</p>
+  </div>
+
+  <div class="win todo" data-ledge id="w-todo" style="--bar: var(--rose)">
+    <div class="tbar"><b>To do today</b></div>
+    <div class="pane">
+      <ul>
+        <li><label><input type="checkbox" data-do="nap"><span><i>Nap on somebody’s window</i></span></label><em></em></li>
+        <li><label><input type="checkbox" data-do="mug"><span><i>Push a mug off the edge</i><small>Check first that they are watching</small></span></label><em></em></li>
+        <li><label><input type="checkbox" data-do="bath"><span><i>Have a bath</i><small>One leg up in the air</small></span></label><em></em></li>
+        <li><label><input type="checkbox" data-do="zoomies"><span><i>Run from one side to the other</i><small>No reason</small></span></label><em></em></li>
+        <li><label><input type="checkbox" data-do="fly"><span><i>Catch that butterfly</i></span></label><em></em></li>
+        <li><label><input type="checkbox" data-do="scratch"><span><i>Scratch the post, not the sofa</i></span></label><em></em></li>
+        <li><label><input type="checkbox" data-do="feed"><span><i>Eat as if it were the first time</i></span></label><em></em></li>
+      </ul>
+      <p class="small" id="todo-say" role="status">Nobody has started yet.</p>
+    </div>
+  </div>
+
+  <div class="win notes" data-ledge id="w-notes" style="--bar: var(--sky)">
+    <div class="tbar"><b>notes.txt</b></div>
+    <div class="pane">
+      <label for="pad" class="vh">A notepad to type in</label>
+      <textarea id="pad" rows="6" spellcheck="false" autocomplete="off" placeholder="Type something here. One of them will come over, sit down and read along."></textarea>
+    </div>
+    <p class="status">The app notices that you are typing, never what. <span class="if-mouse">This window moves, too: take it by the bar, with whoever is on top.</span></p>
+  </div>
+</section>
+
+<section id="family" class="scene family" data-time="13" data-sky=".22">
+  <div class="say">
+    <h2>Up to four of them, each with a head of its own.</h2>
+    <p>You choose the name, the coat, the outfit and one of five characters.</p>
+  </div>
+
+  <div class="win meeting" data-ledge style="--bar: var(--leaf)">
+    <div class="tbar"><b>Family meeting</b></div>
+    <ul class="pane tiles">
+      <li><div class="tile"><canvas class="art" data-tile="cuddly" aria-hidden="true"></canvas><b>Mochi</b></div><h3>Cuddly</h3><p>Rubs against your cursor, makes biscuits, licks everyone.</p></li>
+      <li><div class="tile"><canvas class="art" data-tile="rascal" aria-hidden="true"></canvas><b>Miso</b></div><h3>Rascal</h3><p>Pats tails and runs, pushes mugs off windows, is never tired.</p></li>
+      <li><div class="tile"><canvas class="art" data-tile="sleepy" aria-hidden="true"></canvas><b>Nori</b></div><h3>Sleepy</h3><p>Nods off sitting up. Long naps, slow steps.</p></li>
+      <li><div class="tile"><canvas class="art" data-tile="shy" aria-hidden="true"></canvas><b>Tofu</b></div><h3>Shy</h3><p>Peeks over the taskbar. Jumps if you rush, until you stroke it.</p></li>
+      <li><div class="tile"><canvas class="art" data-tile="easy" aria-hidden="true"></canvas><b>Garralina</b></div><h3>Easygoing</h3><p>A bit of everything, no drama.</p></li>
+      <li><a class="tile yours" href="#own"><canvas class="art" data-art="ghost" aria-hidden="true"></canvas><b>Yours</b></a><h3>This one is up to you</h3><p>Any colours, any pattern. <a href="#own">Make it further down</a>.</p></li>
+    </ul>
+  </div>
+
+  <div class="between">
+    <p>And they notice each other. They play football with the yarn, tag, and hide and seek. They box without claws, wash each other’s ears and sleep in a heap. Stroke one and another may come over, jealous.</p>
+    <p><button class="btn" type="button" id="together">Let two of them play</button> <span id="together-say" role="status"></span></p>
+  </div>
+</section>
+
+<section id="toys" class="scene toysec" data-time="16.8" data-sky=".4">
+  <div class="say">
+    <h2>Drop everything and play.</h2>
+    <p>Take a toy out and the cats leave whatever they were doing.</p>
+  </div>
+
+  <div class="win cupboard" data-ledge style="--bar: var(--lilac)">
+    <div class="tbar"><b>Toy cupboard</b></div>
+    <ul class="pane shelf">
+      <li><button type="button" data-toy="wand"><canvas class="art" data-art="wand" aria-hidden="true"></canvas><b>Feather wand</b><span>Hangs from your cursor. Let them catch it, then pull.</span></button></li>
+      <li><button type="button" data-toy="snacks"><canvas class="art" data-art="jar" aria-hidden="true"></canvas><b>Treats</b><span>Throw one from the jar, or hold it up and they beg.</span></button></li>
+      <li><button type="button" data-toy="yarn"><canvas class="art" data-art="yarn" aria-hidden="true"></canvas><b>Yarn ball</b><span>Drag it and throw it. With two cats it is a match.</span></button></li>
+      <li><button type="button" data-toy="hide"><canvas class="art" data-art="peek" aria-hidden="true"></canvas><b>Peekaboo</b><span>Only the ears stick out. Click them.</span></button></li>
+      <li><button type="button" data-toy="box"><canvas class="art" data-art="box" aria-hidden="true"></canvas><b>Cardboard box</b><span>If it fits, they sit.</span></button></li>
+      <li><button type="button" data-toy="gift"><canvas class="art" data-art="gift" aria-hidden="true"></canvas><b>Present</b><span>Who is wriggling in there? Click to open it.</span></button></li>
+    </ul>
+  </div>
+
+  <div class="win howto" data-ledge style="--bar: var(--sun)">
+    <div class="tbar"><b>How to handle a cat</b></div>
+    <dl class="pane">
+      <div><dt>Click it</dt><dd>It says something.</dd></div>
+      <div><dt>Stroke it</dt><dd>It purrs. Keep going and it rolls over.</dd></div>
+      <div><dt>Drag it</dt><dd>It hangs from your hand. Let go to drop it, or throw it.</dd></div>
+      <div><dt>Wiggle the cursor next to it</dt><dd>It pounces and drags the cursor away. Pull, and you have it back.</dd></div>
+      <div><dt>Right-click it</dt><dd>Its menu opens.</dd></div>
+      <div><dt><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>C</kbd></dt><dd>It comes running to your cursor.</dd></div>
+    </dl>
+    <p class="status"><span class="if-mouse">The menu, the keys and the stolen cursor need the app. The rest works right here.</span><span class="if-touch">On this page you can tap them and carry them around. For the rest you need the app.</span></p>
+  </div>
+</section>
+
+<section id="home" class="scene homesec" data-time="19.2" data-sky=".6">
+  <div class="say">
+    <h2>A place of their own.</h2>
+    <p>Beds and scratching posts stand on your taskbar and stay where you leave them. There is one of each on the bar below: <span class="if-mouse">drag them wherever you like.</span><span class="if-touch">hold and carry them wherever you like.</span></p>
+  </div>
+
+  <div class="win furniture" data-ledge style="--bar: var(--cocoa)">
+    <div class="tbar"><b>Furniture</b></div>
+    <div class="pane">
+      <div class="piece" data-thing="bed">
+        <canvas class="art" aria-hidden="true"></canvas>
+        <div><h3>Bed</h3><p>They turn round and round, make biscuits, and settle in.</p><div class="dots" role="group" aria-label="Colour of the bed"></div></div>
+      </div>
+      <div class="piece" data-thing="post">
+        <canvas class="art" aria-hidden="true"></canvas>
+        <div><h3>Scratching post</h3><p>For the claws. The top is the best seat in the house.</p><div class="dots" role="group" aria-label="Colour of the scratching post"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="win drawer" data-ledge style="--bar: var(--rose)">
+    <div class="tbar"><b>Little treasures</b></div>
+    <div class="pane">
+      <p>Now and then one of them goes off and comes back with something for you. There are 16 things to find, and a few are hard to find.</p>
+      <ul id="finds"></ul>
+      <p class="acts"><button class="btn" type="button" id="fetch">Send one to look</button> <span class="small" id="fetch-say" role="status"></span></p>
+    </div>
+  </div>
+</section>
+
+<section id="own" class="scene ownsec" data-time="20.7" data-sky=".72">
+  <div class="say">
+    <h2>Or make the one you have at home.</h2>
+    <p>Eight coats come ready. The last one, Garralina, is a real cat, ear notch and all. If none of them is yours, mix it here and let it out onto the page. The app has the same patterns and colours.</p>
+  </div>
+
+  <div class="win studio" data-ledge id="w-studio" style="--bar: var(--sky)">
+    <div class="tbar"><b>Untitled cat</b></div>
+    <div class="pane">
+      <div class="patterns" role="group" aria-label="Pattern"></div>
+      <div class="easel">
+        <canvas id="model" class="art" role="img" aria-label="Your cat"></canvas>
+        <p class="acts"><button class="btn" type="button" id="random">Surprise me</button> <button class="btn main" type="button" id="letout">Let it out</button></p>
+      </div>
+      <div class="mix">
+        <div class="row"><span class="lab" id="l-start">Start from</span><div class="faces" role="group" aria-labelledby="l-start" id="starts"></div></div>
+        <div id="paints"></div>
+        <div class="row"><span class="lab" id="l-wear">Outfit</span><div class="faces" role="group" aria-labelledby="l-wear" id="wears"></div></div>
+        <div class="row two">
+          <label><span class="lab">Name</span><input id="nm" type="text" maxlength="14" value="Bean" autocomplete="off" spellcheck="false"></label>
+          <label><span class="lab">Character</span><select id="nat"><option value="easy">Easygoing</option><option value="rascal">Rascal</option><option value="sleepy">Sleepy</option><option value="cuddly">Cuddly</option><option value="shy">Shy</option></select></label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Screenshots of the app. `node scripts/site.mjs` reads their size from the files in docs/, so a new one only has to replace the old. -->
+  <figure class="shots">
+    <img class="app" data-ledge src="app.png" width="{w}" height="{h}" loading="lazy" decoding="async" alt="The window of Desktop Cat with four cats: name, character, coat and outfit of the one that is selected.">
+    <img class="photo" src="photo.png" width="{w}" height="{h}" loading="lazy" decoding="async" alt="A picture of four cats in a living room, each with its name: one sits, one sleeps in a bed, one lies down and one is in a box.">
+    <figcaption>This is the window of the app, where you look after them. When everybody is in, take a photo: on the background you like, to save or to copy.</figcaption>
+  </figure>
+</section>
+
+<section id="manners" class="scene nightsec" data-time="22.4" data-sky="1">
+  <div class="say">
+    <h2>They know when to leave you alone.</h2>
+    <p>Made for people with things to do.</p>
+  </div>
+
+  <div class="win props" data-ledge style="--bar: var(--leaf)">
+    <div class="tbar"><b>Desktop Cat: properties</b></div>
+    <dl class="pane">
+      <div><dt>Clicks</dt><dd>Go straight through everything except the cats and their things.</dd></div>
+      <div><dt>Your cursor</dt><dd>You always win. A click, a key or a firm pull sets it free, and you can forbid them to touch it.</dd></div>
+      <div><dt>Full screen</dt><dd>They leave by themselves when an app fills the screen.</dd></div>
+      <div><dt>Screen sharing</dt><dd>They can stay on your screen and out of your calls and recordings.</dd></div>
+      <div><dt>Starting up</dt><dd>Only when you open it. If you want company every morning, switch on starting with the computer.</dd></div>
+      <!-- Same figure as the README ("It is light"). Change both together. -->
+      <div><dt>Memory</dt><dd>One cat or four, about 100 to 110 MB on Windows. The window adds some 45 MB, only while it is open.</dd></div>
+      <div><dt>Languages</dt><dd>English and Catalan.</dd></div>
+      <div><dt>Internet</dt><dd>None. It makes no network requests, and there is no account.</dd></div>
+      <div><dt>What it sees</dt><dd>Where your windows are, never their titles or contents. That you are typing, never which keys.</dd></div>
+      <div><dt>Price</dt><dd>Free. The code is open, under the MIT licence.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section id="get" class="scene nightsec getsec" data-time="23.5" data-sky="1">
+  <div class="say">
+    <h2>Let one in.</h2>
+    <p id="get-lead">The first time, it arrives in a present.</p>
+  </div>
+
+  <div class="win setup" data-ledge style="--bar: var(--ginger)">
+    <div class="tbar"><b>Where is it going to live?</b></div>
+    <ul class="pane" id="systems">
+      <li data-os="win"><div><h3>Windows 10 and 11</h3><p>The first time, click <b>More info</b> and then <b>Run anyway</b>.</p></div><a class="btn" href="https://github.com/RaymonDev/desktop-cat/releases/latest/download/Desktop-Cat-Setup.exe">Download <small>.exe</small></a></li>
+      <li data-os="mac-arm"><div><h3>Mac with an Apple chip</h3><p>The first time, go to <b>System Settings</b>, <b>Privacy &amp; Security</b>, and click <b>Open Anyway</b>.</p></div><a class="btn" href="https://github.com/RaymonDev/desktop-cat/releases/latest/download/Desktop-Cat-mac-arm64.dmg">Download <small>.dmg</small></a></li>
+      <li data-os="mac-x64"><div><h3>Mac with an Intel chip</h3><p>The same: <b>Open Anyway</b>, in <b>Privacy &amp; Security</b>.</p></div><a class="btn" href="https://github.com/RaymonDev/desktop-cat/releases/latest/download/Desktop-Cat-mac-x64.dmg">Download <small>.dmg</small></a></li>
+      <li data-os="deb"><div><h3>Ubuntu, Debian and Mint</h3><p>Install it and open it.</p></div><a class="btn" href="https://github.com/RaymonDev/desktop-cat/releases/latest/download/Desktop-Cat-linux.deb">Download <small>.deb</small></a></li>
+      <li data-os="appimage"><div><h3>Any other Linux</h3><p>Make it executable and open it.</p></div><a class="btn" href="https://github.com/RaymonDev/desktop-cat/releases/latest/download/Desktop-Cat-linux.AppImage">Download <small>.AppImage</small></a></li>
+    </ul>
+  </div>
+
+  <div class="win honest" data-ledge style="--bar: var(--sun)">
+    <div class="tbar"><b>Before you open it</b></div>
+    <div class="pane">
+      <h3>Your computer will grumble</h3>
+      <p>Windows and macOS show a warning because the app is not signed with a paid certificate. If you would rather not trust a stranger’s program, <a href="https://github.com/RaymonDev/desktop-cat#build-it-yourself">build it yourself</a>.</p>
+      <h3>Mac and Linux are new</h3>
+      <p>The cats were born on Windows, and the other versions are little tested. There they stay on the floor: they can’t climb on windows, move icons or the cursor, or hide by themselves from full screen apps yet. On Linux, an X11 session works best; on Wayland they may not notice the cursor.</p>
+      <h3>Leaving is easy</h3>
+      <p>On Windows it installs for your user only, without admin rights, and you remove it from Settings like any other app.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p>Made by <a href="https://github.com/RaymonDev">RaymonDev</a>. The code is <a href="https://github.com/RaymonDev/desktop-cat">on GitHub</a>, under the <a href="https://github.com/RaymonDev/desktop-cat/blob/main/LICENSE">MIT licence</a>.</p>
+  <p>Every cat is drawn in code, frame by frame, in the app and on this page. The meows in the app are real and free to use: <a href="https://github.com/RaymonDev/desktop-cat/blob/main/CREDITS.md">sound credits</a>. Typefaces: Fredoka and Nunito, <a href="fonts-license.txt">open font licence</a>.</p>
+  <p>This page asks nothing of the internet and counts nobody, just like the app.</p>
+</footer>
+
+<div id="walkers" aria-hidden="true"></div>
+
+<div id="bar">
+  <nav aria-label="On this page">
+    <a class="paw" href="#top" aria-label="Back to the top"><canvas class="art" data-art="paw" width="30" height="30" aria-hidden="true"></canvas></a>
+    <a href="#day"><canvas class="art" data-art="mug" width="30" height="30" aria-hidden="true"></canvas><span>All day</span></a>
+    <a href="#family"><canvas class="art" data-art="face" width="30" height="30" aria-hidden="true"></canvas><span>Family</span></a>
+    <a href="#toys"><canvas class="art" data-art="yarn" width="30" height="30" aria-hidden="true"></canvas><span>Toys</span></a>
+    <a href="#home"><canvas class="art" data-art="bed" width="30" height="30" aria-hidden="true"></canvas><span>Home</span></a>
+    <a href="#own"><canvas class="art" data-art="brush" width="30" height="30" aria-hidden="true"></canvas><span>Your own</span></a>
+    <a class="get" href="#get"><canvas class="art" data-art="gift" width="30" height="30" aria-hidden="true"></canvas><span>Download</span></a>
+  </nav>
+  <button type="button" id="away" aria-pressed="true"><canvas class="art" data-art="away" width="30" height="30" aria-hidden="true"></canvas><span>Send the cats away</span></button>
+  <p id="clock" aria-hidden="true">08:30</p>
+</div>
+
+<div id="stage" aria-hidden="true"></div>
+<div id="hands" aria-hidden="true"></div>
+<noscript><style>#away, .if-touch, #clock { display: none }</style></noscript>
+</body>
+</html>

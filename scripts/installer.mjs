@@ -21,7 +21,7 @@ export async function makeInstaller({ from, name, id, version, to }) {
 // macOS and Linux: electron-builder does the whole thing. The Mac app is signed ad hoc (enough
 // to run, not enough for Gatekeeper to stay quiet). koffi is only needed on Windows.
 export const portable = ({ name, id, out }) => ({
-  appId: id, productName: name, directories: { output: out, buildResources: 'assets' }, npmRebuild: false, publish: null, electronLanguages: ['en', 'en-US', 'es', 'es-419', 'es_419'],
+  appId: id, productName: name, directories: { output: out, buildResources: 'assets' }, npmRebuild: false, publish: null, electronLanguages: ['en', 'en-US', 'ca'],
   files: ['build/**/*', 'src/main/**/*', '!src/main/win32.js', 'package.json', 'CREDITS.md', '!**/node_modules/**'],
   mac: { icon: 'assets/icon-1024.png', category: 'public.app-category.entertainment', identity: '-', hardenedRuntime: false, gatekeeperAssess: false, extendInfo: { LSUIElement: true }, artifactName: 'Desktop-Cat-mac-${arch}.${ext}' },
   linux: { icon: 'assets/icon-1024.png', category: 'Amusement;Game', synopsis: 'A cozy cat for your desktop', executableName: 'desktop-cat', executableArgs: ['--ozone-platform=x11'], artifactName: 'Desktop-Cat-linux.${ext}' },

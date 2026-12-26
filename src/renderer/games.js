@@ -12,7 +12,7 @@ const REACH = { wide: 1, pitch: -.28, yaw: .24, tilt: 0, spread: 3 };
 export const games = {
   *ready() { if (this.asleep) yield* this.wake(); yield* this.stepOut(); if (this.mode === 'air') yield () => this.mode === 'ground'; const m = this.mouse, far = this.beyond(m.x, m.y); if (far) yield* this.goTo(far, 200); },
   endGames() {
-    for (const o of this.props) if (o.kind === 'wand') { if (o.holder === this) o.grip = null; if (o.owner === this) this.remove(o); } if (this.scene) { this.scene.over = true; this.scene = null; } this.seek = null; this.sink.t = 0; this.rim = null; this.el.style.zIndex = ''; },
+    this.letGo(); this.leaveSpot(); for (const o of this.props) if (o.kind === 'wand') { if (o.holder === this) o.grip = null; if (o.owner === this) this.remove(o); } if (this.scene) { this.scene.over = true; this.scene = null; } this.seek = null; this.sink.t = 0; this.rim = null; this.el.style.zIndex = ''; },
   grab(o) { o.holder = this; o.strain = 0; o.grip = () => this.pawPos(); },
   pawPos() { const c = this.cat, p = c.final, d = c.dir || 1; return [c.x + p.fnx * c.scale * d, c.y + p.fny * c.scale]; },
   // Keeps moving towards x for a moment; false when there is nowhere left to go.
@@ -29,7 +29,7 @@ export const games = {
     while (on() && this.t < end && m.still < 10) {
       if (!this.surf) { yield () => this.mode === 'ground'; continue; } const out = this.beyond(m.x, m.y); if (out) { yield* this.goTo(out, 200); continue; } this.lookAt = () => [lure.x, lure.y]; c.mood = 'alert'; if (o.grip) { this.goal = null; c.set('crouch', { wide: 1 }); yield .3; continue; } // the other one has it
       const dx = lure.x - c.x, far = Math.abs(dx), up = c.y - lure.y, side = Math.sign(dx) || 1; let got = false;
-      if (far > 100 * k + 24 && (yield* this.near(lure.x - side * 50 * k, far > 230))) continue; this.goal = null; if (far > 12) c.face = side;
+      if (far > 100 * k + 24 && (yield* this.near(lure.x - side * (50 + 22 * this.all.indexOf(this)) * k, far > 230))) continue; this.goal = null; if (far > 12) c.face = side;
       if (up < -30 && this.surf.id) { yield* this.down(); continue; }
       if (far > 200 * k + 60) { c.set('sit', { wide: 1 }); yield .3; continue; } // off the edge of his window: waits for it
       if (up < 46 * k) { if (Math.hypot(lure.vx, lure.vy) < 240 && chance(.65)) { c.set('crouch', { wide: 1 }); c.play('wiggle', 0, ACTS.wiggle); yield rnd(.3, .8); c.stop(); if (this.surf && on()) got = yield* this.pounce(lure, { r: 24, grab: o }); } else got = yield* this.reach(o, false); }
@@ -92,7 +92,7 @@ export const games = {
     if (ate > 4) { c.set('belly', { happy: 1 }, 6); yield .8; c.play('squirm', 0, ACTS.squirm); for (let i = 0; i < 4; i++) { this.heart(); yield .8; } c.stop(); yield .3; } if (ate) yield* this.groom(); else yield* this.sit(1); // so full
   },
   *munch(f) {
-    const c = this.cat, low = f.y > c.y - 30 * c.scale; for (const w of [this, this.buddy]) if (w?.pressed === f) { w.pressed = null; w.desk.send('carry', false); } f.held = f.free = false; f.mouth = this; this.goal = null; this.lookAt = null; if (this.mode === 'air') yield () => this.mode === 'ground'; if (!this.surf) return this.remove(f, true);
+    const c = this.cat, low = f.y > c.y - 30 * c.scale; for (const w of this.all) if (w.pressed === f) { w.pressed = null; w.desk.send('carry', false); } f.held = f.free = false; f.mouth = this; this.goal = null; this.lookAt = null; if (this.mode === 'air') yield () => this.mode === 'ground'; if (!this.surf) return this.remove(f, true);
     c.set(low ? 'eat' : 'sit', low ? {} : { happy: 1 }, 11); yield .25; c.play('eat', 0, ACTS.eat); for (let i = 0; i < 5; i++) { yield .19; play('crunch'); if (i === 1) { this.remove(f, true); this.crumb(...this.headPos()); } } c.stop(); c.set('sit', { happy: 1 }); this.heart(); yield .45;
   },
 

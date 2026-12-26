@@ -1,14 +1,19 @@
 // The world: physics, props, senses, and a brain written as little scripts
 // (generators) that read like stage directions.
 import { Cat, ACTS, Spring, ease } from './cat.js';
+import { COATS, makeCoat } from './cat-art.js';
 import * as A from './props-art.js';
 import { play } from './audio.js';
 import { games } from './games.js';
 import { duo } from './duo.js';
 import { notice, PLAY } from './notice.js';
+import { paws } from './paws.js';
+import { home } from './home.js';
+import { nature, NATURES } from './nature.js';
 
 const G = 1900, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.random() * a.length | 0], chance = (p) => Math.random() < p;
 const CW = 210, UP = 158, DOWN = 44; // cat canvas, in cat units
+const ON_PERCH = new Set(['hang', 'groom', 'loaf', 'nap', 'stretch', 'down', 'climb', 'doze']); // what there is room for on top of a scratching post
 
 function sprite(w, h, ox, oy, draw, scale, z = 1) {
   const el = document.createElement('canvas'), d = window.devicePixelRatio || 1; el.width = Math.ceil(w * scale * d); el.height = Math.ceil(h * scale * d);
@@ -19,15 +24,17 @@ function sprite(w, h, ox, oy, draw, scale, z = 1) {
 }
 
 export class World {
-  // first: the cat that was here before, for a second one. They share toys, windows and clock.
-  constructor(root, desk, settings, geo, first) {
-    this.lead = !first; this.active = true; this.buddy = first || null; this.scene = null; if (first) first.buddy = this;
+  // all: every cat there is, up to four. They share toys, windows and clock. n: which one of settings.cats he is.
+  constructor(root, desk, settings, geo, all = [], n = all.length) {
+    const first = all[0]; all.push(this); this.all = all; this.n = n; this.active = true; this.scene = this.pal = this.aim = null;
     this.root = root; this.desk = desk; this.settings = settings; this.geo = geo; this.windows = []; this.surfaces = [];
     this.cat = new Cat(); this.cat.x = geo.w / 2; this.cat.y = geo.floor; this.vx = this.vy = 0; this.mode = 'ground'; this.goal = null; this.lookAt = null; this.attention = 1;
     this.mouse = { x: -999, y: -999, vx: 0, vy: 0, still: 0 }; this.props = first ? first.props : new Set(); this.fx = []; this.wait = 0; this.brain = null; this.energy = .8; this.petT = 0; this.petAcc = 0; this.t = first ? first.t : 0; this.hidden = true; this.last = ''; this.idle = 0; this.fg = 0; this.keys = 0; this.keyT = -99; this.read = 0; this.watchT = 0; this.ghostT = 0; this.huntT = -99; this.wig = 0; this.sink = new Spring(13, .72); this.seek = null;
     this.el = document.createElement('canvas'); this.el.className = 'cat'; root.append(this.el); this.applySettings(settings); if (first) this.windows = first.windows; this.rebuild(); this.brain = first ? this.arrive2() : this.arrive();
   }
-  applySettings(s) { this.settings = s; const own = (k) => s[this.lead ? k : k + '2']; this.cat.coat = own('coat') || 'smoky'; if (this.cat.scale !== s.size) { this.cat.scale = s.size; this.canvasKey = ''; } const m = new Date().getMonth(); this.wear = own('wear') === 'auto' ? (m === 11 || (m === 0 && new Date().getDate() < 7) ? 'santa' : m < 2 || m === 10 ? 'scarf' : 'bell') : own('wear'); this.wearF = { hat: this.wear === 'santa' ? A.santaHat : this.wear === 'bow' ? A.bow : undefined, behindHead: this.wear === 'scarf' ? A.scarf : this.wear === 'bell' ? A.bell : undefined }; }
+  get lead() { return this.all[0] === this; } // the one who takes care of the toys
+  rest() { return this.all.filter((w) => w !== this && !w.gone); }
+  applySettings(s) { this.settings = s; const me = this.me = s.cats[this.n], own = (k) => me[k]; this.nat = NATURES[me.nature] || NATURES.easy; this.cat.coat = me.coat === 'own' && me.fur ? makeCoat(me.fur) : me.coat in COATS ? me.coat : 'smoky'; if (this.cat.scale !== s.size) { this.cat.scale = s.size; this.canvasKey = ''; } this.wear = own('wear') === 'auto' ? A.season() : own('wear'); this.wearF = A.dress(this.wear); }
 
   // Shorter legs, slower pace: otherwise a small cat looks like a sped-up film.
   get pace() { return clamp(.42 + this.cat.scale * .55, .6, 1.1); }
@@ -41,7 +48,7 @@ export class World {
       for (let j = 0; j < i; j++) { const o = W[j]; if (o.y > y + 1 || o.y + o.h < y + 1) continue; seg = seg.flatMap(([a, b]) => [[a, Math.min(b, o.x)], [Math.max(a, o.x + o.w), b]]).filter(([a, b]) => b - a > 1); }
       for (const [a, b] of seg) if (b - a > 110 * s) out.push({ id: r.id, x1: a, x2: b, y, rx: r.x });
     });
-    this.surfaces = out;
+    out.push(...this.perches()); this.surfaces = out;
     if (this.mode === 'ground' && this.surf && !this.surf.icon) {
       if (!this.surf.id) { this.surf = this.floor; this.cat.y = this.surf.y; }
       else { const same = out.filter((o) => o.id === this.surf.id), d = same.length ? same[0].rx - this.surf.rx : 0, q = same.find((o) => this.cat.x + d > o.x1 - 12 && this.cat.x + d < o.x2 + 12); if (q) { if (d) { this.cat.x += d; if (this.goal) this.goal.x += d; for (const p of this.props) if (p.on === q.id && p.owner === this) { p.x += d; p.y = q.y; } } this.surf = q; this.cat.y = q.y; } else this.fall(true); }
@@ -52,8 +59,8 @@ export class World {
     const dx = (this.geo.ox || 0) - (g.ox || 0), dy = (this.geo.oy || 0) - (g.oy || 0), c = this.cat, m = this.mouse, crossed = this.crossing; this.geo = g; this.crossing = false; this.root.style.visibility = '';
     if (!dx && !dy) { if (this.mode === 'ground') c.x = clamp(c.x, -110, g.w + 110); return this.rebuild(); } // same screen, something about it changed
     // Another screen: the same spot in the world, in new coordinates. What was left lying around stays behind.
-    const flying = this.mode === 'air' && this.target?.beyond; this.windows = []; this.surf = null; this.target = null; this.wig = 0; this.crossT = this.t; this.leaveBox(); m.x += dx; m.y += dy; if (m.nx !== undefined) { m.nx += dx; m.ny += dy; }
-    for (const f of this.fx) { f.x += dx; f.y += dy; } if (this.lead) for (const p of [...this.props]) if (p.held) { p.x += dx; p.y += dy; } else if (p.rope) { p.lure.x += dx; p.lure.y += dy; for (const q of p.rope) { q.x += dx; q.px += dx; q.y += dy; q.py += dy; } } else { p.el.remove(); this.props.delete(p); }
+    const flying = this.mode === 'air' && this.target?.beyond; this.windows = []; this.surf = null; this.target = null; this.wig = 0; this.crossT = this.t; this.leaveBox(); this.letGo(); m.x += dx; m.y += dy; if (m.nx !== undefined) { m.nx += dx; m.ny += dy; }
+    for (const f of this.fx) { f.x += dx; f.y += dy; } if (this.lead) for (const p of [...this.props]) if (p.held) { p.x += dx; p.y += dy; } else if (p.keep) this.discard(p); else if (p.kind === 'find') this.collect(p, true); else if (p.rope) { p.lure.x += dx; p.lure.y += dy; for (const q of p.rope) { q.x += dx; q.px += dx; q.y += dy; q.py += dy; } } else { p.el.remove(); this.props.delete(p); }
     c.x += dx; c.y += dy; if (this.goal) this.goal.x += dx; this.rebuild(); if (this.mode === 'held' || (dragged && flying)) return; if (dragged) return this.do(this.rejoin()); if (this.pressed?.held) return this.do(this.follow(this.pressed.kind)); if (this.mode === 'air') return;
     if (crossed && g.floor - c.y > 3) return this.fall(); this.surf = this.floor; c.x = clamp(c.x, -110, g.w + 110); c.y = g.floor;
   }
@@ -61,13 +68,13 @@ export class World {
   // ---- several screens: whoever leaves through a shared edge goes on in the next one
   beyond(x, y) { return (this.geo.others || []).find((o) => x >= o.x && x < o.x + o.w && y >= o.y && y < o.y + o.h); }
   cross() {
-    if (this.crossing || this.leaving || this.t < (this.crossWait || 0) || !this.geo.others?.length || this.buddy?.crossing) return; const c = this.cat, held = this.mode === 'held' || this.pressed?.held, x = held ? this.mouse.x : c.x, y = held ? this.mouse.y : c.y - 34 * c.scale;
+    if (this.crossing || this.leaving || this.t < (this.crossWait || 0) || !this.geo.others?.length || this.all.some((w) => w !== this && w.crossing)) return; const c = this.cat, held = this.mode === 'held' || this.pressed?.held, x = held ? this.mouse.x : c.x, y = held ? this.mouse.y : c.y - 34 * c.scale;
     if ((x >= 0 && x < this.geo.w && y >= 0 && y < this.geo.h) || (!held && ((this.mode === 'ground' && !this.goal) || this.t - (this.crossT ?? -9) < 1.2))) return; const o = this.beyond(x, y); if (!o) return;
     this.crossing = true; this.root.style.visibility = 'hidden'; const frame = () => new Promise((r) => requestAnimationFrame(r)); // drawn nowhere while the window jumps, or he would flash in the wrong place
     frame().then(frame).then(() => this.desk.ask('go', o.id)).catch(() => false).then((ok) => { if (ok) return; this.crossing = false; this.root.style.visibility = ''; this.crossWait = this.t + 1.5; this.target = null; });
   }
   *goTo(o, speed = 95, along) { // up with a leap, down with a hop, sideways on foot
-    if (this.buddy?.mode === 'held') return; if (!along) { const b = this.buddy; if (this.able(b)) b.do(b.tagAlong(o)); } // they go together
+    if (this.all.some((w) => w !== this && w.mode === 'held')) return; if (!along) { let i = 0; for (const b of this.rest()) if (this.able(b)) b.do(b.tagAlong(o, i++)); } // they go together
     const c = this.cat, k = c.scale, g = this.geo, touch = (a, b) => Math.abs(a - b) < 3, fast = (x) => (Math.abs(x - c.x) > 420 ? Math.max(speed, 215) : speed); yield* this.stepOut(); if (this.mode === 'air') yield () => this.mode === 'ground';
     const lo = Math.max(0, o.x) + 60, hi = Math.min(g.w, o.x + o.w) - 60, above = touch(o.y + o.h, 0), below = touch(o.y, g.h);
     if ((above || below) && hi - lo > 60) {
@@ -90,7 +97,7 @@ export class World {
   fall(surprised) { if (this.mode === 'air') return; this.mode = 'air'; this.surf = null; this.goal = null; this.target = null; this.vx = this.cat.speed * Math.cos(this.cat.theta) * .6; this.vy = 0; this.cat.speed = 0; this.cat.air = true; this.cat.stop(); this.desk.send('track', 0); this.cat.set('fall', {}, 15); if (surprised) { this.endGames(); this.into = ''; this.sink.x = 0; this.ghostT = 0; this.emote('!'); this.leaveBox(); this.brain = this.recover(); this.wait = 0; this.cat.mood = 'alert'; } }
 
   // ---- brain plumbing: yield seconds, or yield a condition ------------------
-  do(gen) { this.endGames(); this.leaving = this.busy = false; this.into = ''; this.goal = null; this.lookAt = null; this.ghostT = 0; this.wait = 0; this.cat.stop(); this.cat.mood = 'calm'; this.brain = gen; }
+  do(gen) { this.endGames(); this.aim = null; this.leaving = this.busy = false; this.into = ''; this.goal = null; this.lookAt = null; this.ghostT = 0; this.wait = 0; this.cat.stop(); this.cat.mood = 'calm'; this.brain = gen; }
   think(dt) {
     if (this.petting && this.mode === 'ground' && !this.busy) { this.goal = null; return; }
     for (let i = 0; i < 8; i++) {
@@ -102,7 +109,7 @@ export class World {
   *sit(secs, over) { this.cat.set('sit', over); this.cat.mood = 'calm'; yield secs; }
   *walkTo(x, speed = 56, free) {
     const S = this.surf; if (!S) { yield () => this.mode === 'ground'; return; } const m = 26 * this.cat.scale; if (!free) x = clamp(x, S.x1 + Math.min(m, (S.x2 - S.x1) / 2), S.x2 - Math.min(m, (S.x2 - S.x1) / 2)); if (Math.abs(x - this.cat.x) < 5) return;
-    const low = this.cat.cur.hy > -25; this.cat.set('stand', speed > 150 ? { yaw: .5, ta: -2.7, pitch: -.05 } : {}, 12); this.cat.face = Math.sign(x - this.cat.x); if (low) yield .2; this.goal = { x, speed: speed * this.pace }; const T = this.t + 30; yield () => !this.goal || this.t > T; this.goal = null;
+    const low = this.cat.cur.hy > -25; this.cat.set('stand', speed > 150 ? { yaw: .5, ta: -2.7, pitch: -.05 } : {}, 12); this.cat.face = Math.sign(x - this.cat.x); if (low) yield .2; this.goal = { x, speed: speed * this.pace * (speed < 130 ? this.nat.walk || 1 : 1) }; const T = this.t + 30; yield () => !this.goal || this.t > T; this.goal = null;
   }
   launch(x, y, target) { const c = this.cat, h = Math.max(c.y - y, 0) + 40 * c.scale, vy = -Math.sqrt(2 * G * h), T = -vy / G + Math.sqrt(2 * Math.max(1, y - (c.y - h)) / G); this.vx = (x - c.x) / T; this.vy = vy; this.mode = 'air'; this.surf = null; this.target = target; c.air = true; c.speed = 0; this.goal = null; this.desk.send('track', 0); c.stop(); c.set('leap', {}, 17); c.squash.v = -4.2; }
   *jumpTo(s, x) {
@@ -118,30 +125,31 @@ export class World {
   get night() { const h = new Date().getHours(); return h >= 23 || h < 7; }
   *free() {
     for (;;) {
-      const den = this.prop('box'); if (den?.home && den.owner === this && !this.cat.inBox) { this.busy = false; yield .3; yield* this.hopIn(den); den.home = false; continue; }
+      this.aim = null; const den = this.prop('box'); if (den?.home && den.owner === this && !this.cat.inBox) { this.busy = false; yield .3; yield* this.hopIn(den); den.home = false; continue; }
       yield* this.room();
-      if (this.prop('fish') && !this.busy) { yield* this.snacks(); continue; }
-      const up = !!this.surf?.id, others = this.surfaces.filter((s) => s.id && s.id !== this.surf?.id), tired = 1 - this.energy, w = { wander: 3, hang: 3.2, groom: 1.6, stretch: 1, loaf: 1.8, nap: .3 + tired * 3.4 + (this.night ? 2.5 : 0), visit: 1.1, climb: others.length ? 2.6 : 0, down: up ? 1.5 : 0, zoomies: this.energy * .8, butterfly: .6, yarn: .6, box: up ? 0 : .5, mug: up ? 1.3 : 0, iconSurf: this.settings.icons ? .8 : 0, travel: this.geo.others?.length ? .3 : 0, watch: this.working ? 2.2 : 0, hunt: this.mouseHere && this.mouse.still < 5 && !this.typing ? 2.4 : 0, ...this.duoChoices() };
+      if (this.prop('fish') && !this.busy) { yield* this.snacks(); continue; } if (this.giftDue()) { yield* this.bring(); this.lookAt = null; continue; }
+      const up = !!this.surf?.id, others = this.heights(), tired = 1 - this.energy, share = Math.min(1, 2 / this.all.length), w = { wander: 3, hang: 3.2, groom: 1.6, stretch: 1, loaf: 1.8, nap: .3 + tired * 3.4 + (this.night ? 2.5 : 0), visit: 1.1, climb: others.length ? 2.6 : 0, down: up ? 1.5 : 0, zoomies: this.energy * .8, butterfly: this.prop('fly') ? 0 : .6, yarn: this.ballBusy() ? 0 : .6, box: up ? 0 : .5, mug: up && !this.prop('mug') ? 1.3 : 0, iconSurf: this.settings.icons ? .8 * share : 0, travel: this.geo.others?.length ? .3 * share : 0, watch: this.working ? 2.2 : 0, hunt: this.mouseHere && this.mouse.still < 5 && !this.typing ? 2.4 : 0, lounge: this.thing('bed') ? .8 : 0, scratch: this.thing('post') ? 1.1 : 0, ...this.duoChoices() }, N = this.nat;
+      if (N.own) w[N.own[0]] = N.own[1]; for (const n in w) w[n] *= N.w[n] ?? 1; if (this.surf?.perch) for (const n in w) if (!ON_PERCH.has(n)) w[n] = 0;
       w[this.last] = (w[this.last] || 0) * .15; let r = Math.random() * Object.values(w).reduce((a, b) => a + b, 0), k = 'hang'; for (const n in w) { r -= w[n]; if (r <= 0) { k = n; break; } } this.last = k; this.busy = false; this.into = PLAY.has(k) ? k : ''; if (k !== 'box') this.tell(k); yield* this[k](); this.into = ''; this.lookAt = null; this.cat.stop(); this.cat.mood = 'calm'; if (this.mode === 'air') yield () => this.mode === 'ground'; yield rnd(.2, .7);
     }
   }
-  *room() { const b = this.buddy, k = this.cat.scale, s = this.surf; if (!s || !this.able(b, true, true) || b.surf.id !== s.id || Math.abs(b.cat.x - this.cat.x) >= 58 * k) return; const away = Math.sign(this.cat.x - b.cat.x) || pick([-1, 1]), d = rnd(80, 150) * k, x = b.cat.x + away * d; yield* this.walkTo(x < s.x1 + 20 || x > s.x2 - 20 ? b.cat.x - away * d : x, 60); } // a little personal space
+  *room() { const k = this.cat.scale, s = this.surf, b = s && this.rest().find((w) => this.able(w, true, true) && w.surf.id === s.id && Math.abs(w.cat.x - this.cat.x) < 58 * k); if (b) yield* this.walkTo(this.slot(b.cat.x, rnd(80, 150) * k, Math.sign(this.cat.x - b.cat.x) || pick([-1, 1])), 60); } // a little personal space
   *wander() { const S = this.surf; for (let i = rnd(1, 3) | 0; i >= 0 && this.surf === S; i--) { yield* this.walkTo(rnd(S.x1, S.x2), rnd(44, 74)); this.lookAt = chance(.5) ? this.glance() : null; yield rnd(.4, 1.6); } }
   glance() { const x = this.cat.x + rnd(-400, 400), y = this.cat.y - rnd(20, 420); return () => [x, y]; }
   *hang() { yield* this.sit(rnd(1.5, 4)); if (chance(.5)) { this.lookAt = this.glance(); yield rnd(.8, 2); this.lookAt = null; } if (chance(.18)) yield* this.meow(); yield rnd(2, 6); }
   *meow(v = .8) { this.cat.play('meow', .6, ACTS.meow); play('meow', v); yield .8; }
-  *groom() { this.cat.set('sit'); yield .5; for (let i = chance(.5) ? 2 : 1; i > 0; i--) { this.cat.set('groom', {}, 10); yield .3; this.cat.play('groom', 0, ACTS.groom); yield rnd(1.8, 3.2); this.cat.play('wash', 0, ACTS.wash); yield rnd(1.4, 2.6); this.cat.stop(); yield .2; } yield* this.sit(rnd(.6, 1.6)); }
   *stretch() { this.cat.set('stand'); yield .4; this.cat.set('stretch', {}, 6.5); yield 1.7; this.cat.set('stand', {}, 8); yield .5; if (chance(.6)) { this.cat.set('sit'); yield .5; this.cat.play('yawn', 1.95, ACTS.yawn); yield 2.1; } }
   *loaf() { this.cat.set('loaf', {}, 8); yield rnd(3, 6); this.lookAt = chance(.4) ? this.glance() : null; yield rnd(4, 12); }
-  *nap(secs, down) { // down: he is lying there already
-    const c = this.cat; if (!down) { yield* this.stepOut(); yield* this.room(); c.set('sit'); yield .5; c.play('yawn', 1.95, ACTS.yawn); yield 2.1; c.set('loaf', {}, 7); yield 1.3; for (const e of [.35, 1, .2]) { c.set('loaf', { eye: e, Hy: -42 + (1 - e) * 6 }, 5); yield .8; } }
-    c.set('sleep', {}, 5); c.mood = 'asleep'; this.asleep = true; const end = this.t + (secs || rnd(45, 130) * (this.night ? 2.5 : 1));
+  *nap(secs, down, here) { // down: he is lying there already. here: not in his bed
+    const c = this.cat; if (!down) { yield* this.stepOut(); if (!here && !this.surf?.perch && chance(.8)) yield* this.toBed(); yield* this.room(); c.set('sit'); yield .5; c.play('yawn', 1.95, ACTS.yawn); yield 2.1; c.set('loaf', {}, 7); yield 1.3; for (const e of [.35, 1, .2]) { c.set('loaf', { eye: e, Hy: -42 + (1 - e) * 6 }, 5); yield .8; } }
+    c.set('sleep', {}, 5); c.mood = 'asleep'; this.asleep = true; const end = this.t + ((secs || rnd(45, 130) * (this.night ? 2.5 : 1)) * (this.nat.naps || 1));
     try { while (this.t < end || this.idle > 200) { yield rnd(2.2, 3.2); this.zzz(); if (chance(.035)) { c.set('belly', { happy: 0 }, 5); yield 1; for (let i = 0; i < 5; i++) { this.zzz(); yield 2.8; } c.set('sleep', {}, 4.5); yield 1.2; } } } finally { this.asleep = false; }
-    this.energy = 1; yield* this.wake();
+    this.energy = 1; yield* this.wake(); this.leaveSpot();
   }
   *wake() { const c = this.cat; this.asleep = false; c.mood = 'calm'; c.set('loaf', { eye: .5 }, 6); yield .9; c.set('loaf', {}, 7); yield .7; yield* this.stretch(); }
   *visit() { const S = this.surf, x = this.mouse.x; if (x < S.x1 || x > S.x2) return yield* this.hang(); yield* this.walkTo(x + pick([-46, 46]), rnd(60, 85)); this.cat.face = Math.sign(x - this.cat.x) || 1; yield* this.sit(1); if (chance(.45)) { yield* this.meow(.6); this.heart(); } yield rnd(2, 5); }
-  *climb() { const o = this.surfaces.filter((s) => s.id && s.id !== this.surf?.id); if (!o.length) return; const s = pick(o); yield* this.jumpTo(s, clamp(this.cat.x + rnd(-300, 300), s.x1 + 40, s.x2 - 40)); if (this.surf?.id) { yield* this.walkTo(rnd(this.surf.x1, this.surf.x2), 50); yield .4; this.into = ''; yield* this.room(); if (chance(.35 + (1 - this.energy) * .5)) yield* this.nap(); else yield* pick([() => this.loaf(), () => this.groom(), () => this.hang(), () => this.mug()])(); } }
+  heights() { return this.surfaces.filter((s) => s.id && s.id !== this.surf?.id && !(s.perch && this.rest().some((w) => w.surf?.id === s.id || w.target?.id === s.id))); } // a post has room for one
+  *climb() { const o = this.heights(); if (!o.length) return; const s = pick(o); yield* this.jumpTo(s, clamp(this.cat.x + rnd(-300, 300), s.x1 + 40, s.x2 - 40)); if (this.surf?.id) { yield* this.walkTo(rnd(this.surf.x1, this.surf.x2), 50); yield .4; this.into = ''; yield* this.room(); if (chance(.35 + (1 - this.energy) * .5)) yield* this.nap(); else yield* pick([() => this.loaf(), () => this.groom(), () => this.hang(), () => this.mug()])(); } }
   *down() { const S = this.surf; if (!S?.id) return; const L = S.x1 > 60, R = S.x2 < this.geo.w - 60; if (!L && !R) { const x = this.cat.x; this.cat.set('peek'); yield .8; this.cat.set('crouch'); yield .25; this.launch(x + 20, this.geo.floor, this.floor); yield () => this.mode === 'ground'; return yield* this.settle(); }
     const dir = L && R ? (this.cat.x - S.x1 < S.x2 - this.cat.x ? -1 : 1) : L ? -1 : 1; yield* this.walkTo(dir < 0 ? S.x1 : S.x2, 56); if (this.surf !== S && this.surf?.id !== S.id) return; this.cat.face = dir; this.cat.set('peek', {}, 8); this.lookAt = () => [this.cat.x + dir * 40, this.geo.floor]; yield rnd(.8, 1.5); this.cat.set('crouch', {}, 14); yield .3; this.lookAt = null; const fx = clamp(this.cat.x + dir * 90, 40, this.geo.w - 40); this.launch(fx, this.geo.floor, this.floor); yield () => this.mode === 'ground'; yield* this.settle(); }
   *zoomies() { this.cat.set('crouch'); this.cat.mood = 'alert'; this.cat.play('wiggle', .6, ACTS.wiggle); yield .7; const S = this.surf; for (let i = rnd(2, 4) | 0, d = this.cat.x - S.x1 < S.x2 - this.cat.x ? 1 : -1; i > 0 && this.surf === S; i--, d = -d) yield* this.walkTo(d > 0 ? S.x2 - rnd(30, 160) : S.x1 + rnd(30, 160), rnd(280, 360)); this.energy -= .22; yield* this.sit(1.2); this.cat.play('meow', .6, ACTS.meow); yield 1; }
@@ -153,7 +161,7 @@ export class World {
     this.busy = true; if (this.asleep) { this.asleep = false; this.cat.mood = 'calm'; } yield* this.stepOut(); if (this.mode === 'air') yield () => this.mode === 'ground'; this.emote('!');
     const far = this.beyond(this.mouse.x, this.mouse.y); if (far) { this.busy = false; yield* this.goTo(far, 200); this.busy = true; }
     const x = clamp(this.mouse.x, 60, this.geo.w - 60), below = this.surfaces.filter((s) => s.y > this.mouse.y - 10 && x > s.x1 + 40 && x < s.x2 - 40).sort((a, b) => a.y - b.y)[0] || this.floor;
-    if (below.id !== this.surf?.id) { if (!below.id && this.surf?.id) yield* this.down(); else yield* this.jumpTo(below, x - 40); } const b = this.buddy, near = b?.active && !b.hidden && b.mode === 'ground' && b.surf?.id === this.surf?.id; let to = x + (this.cat.x < x ? -44 : 44); if (near && Math.abs((b.goal?.x ?? b.cat.x) - to) < 80 * this.cat.scale) to = 2 * x - to; yield* this.walkTo(clamp(to, 40, this.geo.w - 40), 250); this.cat.face = Math.sign(x - this.cat.x) || 1; this.cat.set('sit'); this.cat.mood = 'happy'; yield .35; this.busy = false; yield* this.meow(); this.heart(); this.cat.blissT = 0; yield rnd(4, 7);
+    if (below.id !== this.surf?.id) { if (!below.id && this.surf?.id) yield* this.down(); else yield* this.jumpTo(below, x - 40); } yield* this.walkTo(this.slot(x, 44, this.cat.x < x ? -1 : 1), 250); this.cat.face = Math.sign(x - this.cat.x) || 1; this.cat.set('sit'); this.cat.mood = 'happy'; yield .35; this.busy = false; yield* this.meow(); this.heart(); this.cat.blissT = 0; yield rnd(4, 7);
   }
   *greet() { if (this.asleep) yield* this.wake(); yield* this.call(); for (let i = 0; i < 3; i++) { this.heart(); yield .3; } }
 
@@ -189,10 +197,10 @@ export class World {
   *slowBlink(pose) { this.lookAt = () => this.headPos(); pose({ yaw: .04 }, 8); yield 1; pose({ yaw: .04, eye: 0 }, 5.5); yield 1.1; this.heart(); pose({ yaw: .04 }, 5); yield 1.2; }
 
   // ---- hunting your cursor --------------------------------------------------
-  // It never moves the real cursor, and clicks go through him until he is done with it.
+  // Clicks go through him until he is done with it. If you allow it, he really gets hold of it (paws.js).
   get mouseHere() { const m = this.mouse; return m.x > 0 && m.x < this.geo.w && m.y > 0 && m.y < this.geo.h; }
-  *hunt(eager) {
-    const c = this.cat, m = this.mouse, k = c.scale, turn = () => { if (Math.abs(m.x - c.x) > 14) c.face = Math.sign(m.x - c.x); }; this.huntT = this.t; if (!this.surf || !this.mouseHere) return yield* this.hang();
+  *hunt(eager, may = eager || this.t > (this.pawNext || 0)) { // eager: you teased him. Left to himself, he only bothers your real cursor every few minutes
+    this.mayPaw = may; let toy = rnd(1, 4) | 0, touched = false; const c = this.cat, m = this.mouse, k = c.scale, turn = () => { if (Math.abs(m.x - c.x) > 14) c.face = Math.sign(m.x - c.x); }; this.huntT = this.t; if (!this.surf || !this.mouseHere) return yield* this.hang();
     const eye = () => [m.x, m.y]; this.lookAt = eye; turn(); c.mood = 'alert'; c.set('sit', { wide: .8, yaw: .3, Hx: 9 }); yield eager ? .4 : rnd(1.6, 3.4); let got = false;
     for (let i = rnd(2, 5) | 0; i > 0 && !got && this.mouseHere; i--) {
       if (!this.surf) return; const S = this.surf, T = this.t + (eager ? 1.6 : 3), want = 62 * k; this.lookAt = eye; c.mood = 'alert';
@@ -203,28 +211,33 @@ export class World {
       const h = c.y - m.y, dx = Math.abs(m.x - c.x); turn();
       if (h > 420) { c.set('sit', { wide: 1, pitch: -.25, yaw: .25 }); yield .3; c.play('chatter', rnd(1, 1.7), ACTS.chatter); yield 1.9; if (chance(.5)) continue; } // too high: tells it off, and may try anyway
       got = h < 62 * k && dx < 84 * k ? yield* this.swat() : yield* this.pounce(); if (this.mode === 'held') return;
+      if (got && this.toyed) { touched = true; if (!eager) this.pawNext = this.t + rnd(120, 260); if (toy-- > 0 && this.surf) { got = false; i++; } } // it moves! Again!
     }
-    this.energy -= .1; this.huntT = this.t; c.stop(); c.mood = 'happy';
-    if (got && Math.hypot(m.x - c.x, m.y - c.y + 30 * k) < 110) { c.set('sit', { happy: 1 }); this.heart(); yield .4; this.emote('♪'); yield 1.4; } // got it!
+    this.energy -= .1; this.huntT = this.t; c.stop(); c.mood = 'happy'; got ||= touched;
+    if (got && (touched || Math.hypot(m.x - c.x, m.y - c.y + 30 * k) < 110)) { c.set('sit', { happy: 1 }); this.heart(); yield .4; this.emote('♪'); yield 1.4; } // got it!
     else if (got) { this.lookAt = () => [c.x + c.face * 40 * k, c.y]; c.set('crouch', { pitch: .34, Hy: -30, yaw: .3 }); yield 1.1; this.emote('?'); yield .5; this.lookAt = eye; c.set('sit', { tilt: .2, wide: .7 }); yield 1.6; } // but... it was right here
     this.lookAt = null; if (!got && chance(.6)) yield* this.groom(); else yield* this.sit(rnd(.8, 2)); // never wanted it anyway
   }
-  *swat() { const c = this.cat, m = this.mouse, k = c.scale; this.ghostT = this.t + 2; let hit = false; for (let i = 0; i < 2 && !hit; i++) { c.set('bat', {}, 17); yield .16; c.play('bat', .62, ACTS.bat); yield .28; hit = Math.hypot(c.x + c.face * 48 * k - m.x, c.y - 24 * k - m.y) < 34; if (hit) play('tap', .5); yield .28; } this.ghostT = this.t + 1.2; return hit; }
+  *swat() { const c = this.cat, m = this.mouse, k = c.scale; this.toyed = false; this.ghostT = this.t + 2; let hit = false; for (let i = 0; i < 2 && !hit; i++) { c.set('bat', {}, 17); yield .16; c.play('bat', .62, ACTS.bat); yield .28; hit = Math.hypot(c.x + c.face * 48 * k - m.x, c.y - 24 * k - m.y) < 34; if (hit) { play('tap', .5); this.toyed = this.nudgeCursor(); } yield this.toyed ? .5 : .28; } this.ghostT = this.t + 1.2; return hit; }
   // t: what to jump at (your cursor, the feathers, a flying treat). grab: a prop to hold on to if he gets it.
   *pounce(t = this.mouse, { r = 20, grab, quick } = {}) {
-    const c = this.cat, m = { get x() { return t.x + (grab ? clamp(t.vx || 0, -500, 500) * .22 : 0); }, get y() { return t.y; } }, hold = () => { if (grab?.kind === 'wand') { if (!grab.grip) this.grab(grab); } else if (grab && !grab.mouth) { grab.free = grab.held = false; grab.mouth = this; } }, k = c.scale, S = this.surf, d = c.face, low = c.y - m.y < 74 * k, x = clamp(m.x - d * (low ? 30 : 36) * k, S.x1 + 30 * k, S.x2 - 30 * k), h = clamp(c.y - m.y - 72 * k, 16 * k, 300); this.ghostT = this.t + 9; c.set('crouch', { hy: -18, my: -16, cy: -14, Hy: -29, wide: 1 }, 26); yield quick ? .05 : .1; if (this.surf?.id !== S.id) return false;
-    if (low) { this.launch(x, S.y, S); c.set('leap', { wide: 1, pitch: .12 }, 18); yield () => this.mode !== 'air'; this.ghostT = this.t + 1.2; if (this.mode !== 'ground') return false; const hit = Math.hypot(c.x + d * 30 * k - t.x, (c.y - t.y) * .5) < 30; if (hit) hold(); c.set('crouch', { pitch: .3, Hy: -30, wide: hit ? 1 : 0 }, 18); if (hit) play('tap', .5); yield .7; return hit; } // on the ground: both paws on it
+    const c = this.cat, m = { get x() { return t.x + (grab ? clamp(t.vx || 0, -500, 500) * .22 : 0); }, get y() { return t.y; } }, hold = () => { if (t === this.mouse) this.toyed = this.clasp(); else if (grab?.kind === 'wand') { if (!grab.grip) this.grab(grab); } else if (grab && !grab.mouth) { grab.free = grab.held = false; grab.mouth = this; } }, k = c.scale, S = this.surf, d = c.face, low = (this.toyed = false, c.y - m.y < 74 * k), x = clamp(m.x - d * (low ? 30 : 36) * k, S.x1 + 30 * k, S.x2 - 30 * k), h = clamp(c.y - m.y - 72 * k, 16 * k, 300); this.ghostT = this.t + 9; c.set('crouch', { hy: -18, my: -16, cy: -14, Hy: -29, wide: 1 }, 26); yield quick ? .05 : .1; if (this.surf?.id !== S.id) return false;
+    if (low) { this.launch(x, S.y, S); c.set('leap', { wide: 1, pitch: .12 }, 18); yield () => this.mode !== 'air'; this.ghostT = this.t + 1.2; if (this.mode !== 'ground') return false; const hit = Math.hypot(c.x + d * 30 * k - t.x, (c.y - t.y) * .5) < 30; if (hit) hold(); c.set('crouch', { pitch: .3, Hy: -30, wide: hit ? 1 : 0 }, 18); if (hit) play('tap', .5); yield .7; this.letGo(); return hit; } // on the ground: both paws on it
     this.launch(x, S.y, S); this.vy = -Math.sqrt(2 * G * h); this.vx = clamp((x - c.x) * G / -this.vy, -950, 950); c.set('snatch', {}, 20); let got = false;
     yield () => { if (!got && (Math.hypot(c.x + d * 37 * k - t.x, c.y - 72 * k - t.y) < r || (grab && Math.hypot(c.x + d * 26 * k - t.x, c.y - 62 * k - t.y) < r))) { got = true; hold(); } return got || this.vy > 0 || this.mode !== 'air'; }; if (this.mode === 'air') { const T = Math.sqrt(2 * Math.max(8, S.y - c.y) / G); this.vx = clamp(this.vx * .25, (S.x1 + 26 * k - c.x) / T, (S.x2 - 26 * k - c.x) / T); if (got) { this.vy = Math.max(this.vy, -140); play('tap', .5); } }
-    yield () => this.mode !== 'air'; this.ghostT = this.t + 1.2; if (this.mode === 'ground') yield* this.settle(); return got;
+    yield () => this.mode !== 'air'; this.ghostT = this.t + (this.paw ? 2.4 : 1.2); if (this.mode === 'ground') yield* this.settle(); if (this.paw) { c.set('crouch', { pitch: .3, Hy: -30, wide: 1 }, 18); yield rnd(.5, .9); this.letGo(); } return got;
   }
 
   // ---- toys and mischief ----------------------------------------------------
+  sprite(...a) { return sprite(...a); }
   drop(kind, x, y, w, h, ox, oy, draw, z, extra = {}) { const o = Object.assign(sprite(w, h, ox, oy, draw, this.cat.scale, z), { kind, x, y, owner: this, gen: this.brain, vx: 0, vy: 0, born: this.t, r: 12 * this.cat.scale }, extra); this.props.add(o); this.root.append(o.el); o.put(); return o; }
   remove(o, quick) { if (!o || o.dying) return; o.dying = quick ? .01 : .3; }
-  prop(kind) { for (const o of this.props) if (o.kind === kind && !o.dying) return o; return null; }
+  prop(kind, whose) { for (const o of this.props) if (o.kind === kind && !o.dying && (!whose || o.owner === whose)) return o; return null; }
   throwBall(x, y, vx, vy) { const b = this.prop('ball'); if (b) { Object.assign(b, { born: this.t }); return b; } play('pop'); return this.drop('ball', x, y, 30, 30, 15, 15, A.yarn, 6, { vx, vy, free: true }); }
-  ballgame() { const b = this.buddy; if (this.busy) return this.join('chase'); if (this.able(b)) this.do(this.rally(b)); else this.do(this.chase()); }
+  ballBusy() { return !!this.prop('ball') && this.all.some((w) => w !== this && (w.scene?.ball || w.into === 'yarn')); }
+  ballgame() { // whoever is closest to the ball plays, the others watch
+    if (this.all.some((w) => w.scene?.ball)) return; const B = this.prop('ball'), far = (w) => (B ? Math.hypot(w.cat.x - B.x, w.cat.y - B.y) : 0), [a, b] = this.all.filter((w) => this.able(w)).sort((p, q) => far(p) - far(q)); if (a) a.do(b ? a.rally(b) : a.chase()); else if (!this.busy) this.do(this.chase());
+  }
   *yarn() { const d = this.cat.x < this.geo.w / 2 ? 1 : -1; if (!this.prop('ball')) this.throwBall(clamp(this.cat.x + d * rnd(160, 340), 40, this.geo.w - 40), Math.max(40, this.cat.y - 420), d * 60, 0); yield* this.chase(); }
   *chase() {
     const c = this.cat; if (this.asleep) { this.asleep = false; yield* this.wake(); } yield* this.stepOut(); let plays = rnd(4, 8) | 0; const stop = this.t + 70;
@@ -237,12 +250,12 @@ export class World {
     }
     this.lookAt = null; this.energy -= .15; yield* this.sit(rnd(1, 2)); const b = this.prop('ball'); if (b && !b.held && this.t - b.born > 20) this.remove(b);
   }
-  *feed() {
-    this.busy = true; if (this.asleep) yield* this.wake(); yield* this.stepOut(); const c = this.cat, S = this.surf || this.floor, den = this.prop('box'); let d = c.x < S.x2 - 150 ? 1 : -1; const mate = this.buddy?.active && this.buddy.cat; if (mate && Math.abs(mate.x - c.x) < 260) { const e = Math.sign(c.x - mate.x) || 1; if (c.x + e * 150 > S.x1 && c.x + e * 150 < S.x2) d = e; } if (den && Math.abs(c.x + d * 110 - den.x) < 100 * c.scale) d = -d; const bx = clamp(c.x + d * 110, S.x1 + 40, S.x2 - 40); let left = 1; const o = this.drop('bowl', bx, S.y, 44, 34, 22, 30, (g) => A.bowl(g, left), 7, { on: S.id, spring: new Spring(16, .4, .2) }); play('pop'); this.emote('!'); this.lookAt = () => [o.x, o.y]; yield .4;
-    yield* this.walkTo(bx - d * 38 * c.scale, 130); c.face = d; this.lookAt = null; c.set('eat', {}, 10); c.mood = 'happy'; yield .45; c.play('eat', 0, ACTS.eat); for (let i = 0; i < 13; i++) { yield .33; play('crunch'); left = 1 - (i + 1) / 13; o.paint(); if (i % 3 === 1) this.crumb(o.x, o.y - 12); } c.stop(); yield .2; c.set('sit'); this.heart(); yield .5; this.heart(); this.remove(o); this.energy = Math.min(1, this.energy + .3); this.busy = false; yield* this.groom();
+  *feed() { // to each his own bowl, and not on top of somebody else
+    this.busy = true; if (this.asleep) yield* this.wake(); yield* this.stepOut(); const c = this.cat, S = this.surf || this.floor, den = this.prop('box'); const taken = [...this.rest().filter((w) => w.surf?.id === S.id && !w.hidden).map((w) => w.dish ?? w.cat.x), ...(den ? [den.x] : [])], spots = [1, -1].flatMap((d) => [110, 170, 240, 320].map((l) => { const bx = clamp(c.x + d * l, S.x1 + 40, S.x2 - 40); return { d: Math.sign(bx - c.x) || d, bx, free: Math.min(130 * c.scale, ...taken.map((x) => Math.abs(bx - d * 20 * c.scale - x))) - l * .05 }; })), { d, bx } = spots.reduce((a, b) => (b.free > a.free ? b : a)); this.dish = bx - d * 20 * c.scale; let left = 1; const o = this.drop('bowl', bx, S.y, 44, 34, 22, 30, (g) => A.bowl(g, left), 7, { on: S.id, spring: new Spring(16, .4, .2) }); play('pop'); this.emote('!'); this.lookAt = () => [o.x, o.y]; yield .4;
+    yield* this.walkTo(bx - d * 38 * c.scale, 130); c.face = d; this.lookAt = null; c.set('eat', {}, 10); c.mood = 'happy'; yield .45; c.play('eat', 0, ACTS.eat); for (let i = 0; i < 13; i++) { yield .33; play('crunch'); left = 1 - (i + 1) / 13; o.paint(); if (i % 3 === 1) this.crumb(o.x, o.y - 12); } c.stop(); yield .2; c.set('sit'); this.heart(); yield .5; this.heart(); this.remove(o); this.energy = Math.min(1, this.energy + .3); this.busy = false; this.dish = undefined; yield* this.groom();
   }
   *box() {
-    if (this.cat.inBox) return yield* this.boxLife(); if (this.prop('box') && (this.buddy?.cat.inBox || this.prop('box').home)) return yield* this.hang(); this.busy = true; if (this.asleep) yield* this.wake(); if (this.surf?.id) yield* this.down(); const c = this.cat, S = this.surf || this.floor, d = c.x < S.x2 - 220 ? 1 : -1, x = clamp(c.x + d * 165, S.x1 + 70, S.x2 - 70), dr = (g) => { A.boxBack(g); A.boxFront(g); };
+    if (this.cat.inBox) return yield* this.boxLife(); if (this.prop('box') && (this.all.some((w) => w.cat.inBox) || this.prop('box').home)) return yield* this.hang(); this.busy = true; if (this.asleep) yield* this.wake(); if (this.surf?.id) yield* this.down(); const c = this.cat, S = this.surf || this.floor, d = c.x < S.x2 - 220 ? 1 : -1, x = clamp(c.x + d * 165, S.x1 + 70, S.x2 - 70), dr = (g) => { A.boxBack(g); A.boxFront(g); };
     const o = this.prop('box') || this.drop('box', x, -60, 96, 46, 48, 42, dr, 4, { heavy: true, vy: 200, spring: new Spring(17, .35, 0) }); this.lookAt = () => [o.x, o.y - 20]; c.set('crouch', { wide: 1 }); Object.assign(o, { owner: this, gen: this.brain, leave: 0 }); yield () => o.rest; c.set('stand'); yield .5; yield* this.hopIn(o, true); if (!c.inBox && !o.home) o.leave ||= this.t + 6;
   }
   *hopIn(o, curious) {
@@ -259,7 +272,7 @@ export class World {
   *outOfBox() { if (!this.cat.inBox) return; const d = this.cat.x < this.geo.w - 200 ? 1 : -1; this.cat.face = d; this.cat.set('box', { hy: -10, my: -16, cy: -22, Hy: -42 }, 18); yield .22; this.leaveBox(); this.launch(this.cat.x + d * 120, this.geo.floor, this.floor); yield () => this.mode === 'ground'; yield* this.settle(); }
   leaveBox() { const c = this.cat; if (!c.inBox) return; c.inBox = null; if (this.boxProp) { this.boxProp.el.style.display = ''; this.boxProp.spring.v = -4; this.boxProp.leave = this.boxProp.home ? 0 : this.t + 9; this.boxProp = null; } }
   *mug() {
-    const S = this.surf, c = this.cat; if (!S?.id) return yield* this.hang(); const L = S.x1 > 50, R = S.x2 < this.geo.w - 50; if (!L && !R) return yield* this.loaf(); const d = L && R ? (c.x < (S.x1 + S.x2) / 2 ? -1 : 1) : L ? -1 : 1, edge = d < 0 ? S.x1 : S.x2, k = c.scale;
+    const S = this.surf, c = this.cat; if (!S?.id || S.perch) return yield* this.hang(); const L = S.x1 > 50, R = S.x2 < this.geo.w - 50; if (!L && !R) return yield* this.loaf(); const d = L && R ? (c.x < (S.x1 + S.x2) / 2 ? -1 : 1) : L ? -1 : 1, edge = d < 0 ? S.x1 : S.x2, k = c.scale;
     const o = this.drop('mug', edge - d * 17 * k, S.y, 34, 32, 14, 28, A.mug, 5, { on: S.id, spring: new Spring(16, .4, .2) }); play('pop'); yield .5; yield* this.walkTo(edge - d * 66 * k, 60); if (this.surf?.id !== S.id) return this.remove(o); c.face = d; c.set('sit', { yaw: .4 }); this.lookAt = () => [o.x, o.y - 10]; yield 1.3; this.lookAt = null; yield 1.1; // checks that you are watching
     for (let i = 0; i < 3; i++) { this.lookAt = () => [o.x, o.y - 10]; c.set('bat', {}, 13); yield .35; c.play('bat', .62, ACTS.bat); yield .28; if (this.surf?.id !== S.id) return this.remove(o); play('tap'); if (i < 2) { o.x += d * 7 * k; o.rot = d * .16; yield .12; o.rot = 0; yield .2; c.set('sit', { yaw: .1 }); this.lookAt = null; yield rnd(.7, 1.4); } else { o.on = null; o.vx = d * 95; o.vy = -60; o.vr = d * 5.5; o.fragile = true; } }
     yield .15; c.set('peek', {}, 9); this.lookAt = () => [o.x, o.y]; const T = this.t + 2.5; yield () => o.broken || this.t > T; yield 1.1; this.lookAt = null; c.set('sit'); yield 1; c.set('shy', {}, 9); yield 1.6; yield* this.sit(rnd(1, 3));
@@ -292,7 +305,7 @@ export class World {
     const s = pick([-1, 1]); this.enter(s < 0 ? -100 : this.geo.w + 100); this.hidden = false; this.cat.snap('stand'); this.cat.theta = s < 0 ? 0 : Math.PI; this.cat.face = -s; yield .6; yield* this.walkTo(this.geo.w / 2 + s * rnd(120, 420), 86, true); this.busy = false; yield* this.sit(.8); yield* this.meow(); this.heart(); yield 2;
   }
   *unwrap() { // a present falls from the sky, and something inside is wriggling
-    this.hidden = true; this.busy = true; const k = this.cat.scale, x = this.geo.w * .5; yield 1; const o = this.drop('gift', x, -80, 74, 80, 37, 74, (g) => { A.gift(g); g.translate(0, -39); A.giftLid(g); }, 5, { heavy: true, vy: 100, spring: new Spring(16, .3, 0) }); yield () => o.rest; play('land', 1); yield .9; const T = this.t + 11;
+    this.hidden = true; this.busy = true; yield 1; const k = this.cat.scale, m = this.geo.w * .5, x = [0, 1, -1, 2, -2, 3, -3].map((i) => m + i * 120 * k).find((q) => ![...this.props].some((o) => /gift|box|bed|post/.test(o.kind) && Math.abs(o.x - q) < 105 * k)) ?? m; const o = this.drop('gift', x, -80, 74, 80, 37, 74, (g) => { A.gift(g); g.translate(0, -39); A.giftLid(g); }, 5, { heavy: true, vy: 100, spring: new Spring(16, .3, 0) }); yield () => o.rest; play('land', 1); yield .9; const T = this.t + 11;
     while (!o.opened && this.t < T) { const t1 = this.t + .55; play('tap', .5); yield () => { o.rot = Math.sin((this.t - t1) * 34) * .055 * clamp((t1 - this.t) / .3); return this.t > t1 || o.opened; }; o.rot = 0; o.spring.v = 1.6; const t2 = this.t + rnd(.6, 1.2); yield () => this.t > t2 || o.opened; }
     o.spring.v = 7; yield .16; o.paint((g) => A.gift(g)); this.drop('lid', x, o.y - 39 * k, 74, 44, 37, 32, A.giftLid, 6, { vx: -150, vy: -640, vr: -6, heavy: true, loose: true }); play('chime'); this.confetti(x, o.y - 40 * k); this.hidden = false; const c = this.cat; c.x = x; c.y = this.geo.floor; this.surf = this.floor; this.mode = 'ground'; c.theta = 0; c.face = 1; this.el.style.zIndex = 4; this.rim = o.y - 39 * k; const inside = (Hy, over = {}, w = 9) => c.set('box', { hy: -8, my: -12, cy: Math.max(-26, Hy + 14), Hy, tbx: -12, tby: -8, tl: 8, ta: 0, yaw: 0, wide: 1, ...over }, w);
     inside(-12); Object.assign(c.cur, c.over); yield .7; inside(-31, {}, 7); yield .5; c.earTwitch[0] = .6; yield .35; c.earTwitch[1] = .6; yield .5; // first, two ears
@@ -302,8 +315,8 @@ export class World {
     c.play('shake', .7, ACTS.shake); yield .9; this.lookAt = null; c.play('sniff', 1.8, ACTS.sniff); yield 1.9; yield* this.walkTo(c.x + 70, 46); this.lookAt = this.glance(); yield .9; this.lookAt = null; yield* this.stretch(); c.set('sit'); yield .5; // a new place: shakes off the paper, has a sniff, a stretch
     yield* this.slowBlink((o2, w = 9) => c.set('sit', o2, w)); this.lookAt = null; yield* this.meow(.6); yield* this.nuzzled();
   }
-  *bye() { this.busy = this.leaving = true; this.asleep = false; yield* this.outOfBox(); if (this.mode === 'air') yield () => this.mode === 'ground'; this.cat.set('sit'); yield .3; yield* this.meow(); this.heart(); yield .5; for (const o of this.props) this.remove(o); if (this.surf?.id) yield* this.down(); yield* this.walkTo(this.cat.x > this.geo.w / 2 ? this.geo.w + 110 : -110, 420, true); yield* this.quit(); }
-  *quit() { this.gone = true; if (!this.buddy?.active || this.buddy.gone) this.desk.send('bye'); for (;;) yield 9; }
+  *bye() { this.busy = this.leaving = true; this.asleep = false; yield* this.outOfBox(); if (this.mode === 'air') yield () => this.mode === 'ground'; this.cat.set('sit'); yield .3; yield* this.meow(); this.heart(); yield .5; for (const o of this.props) if (o.kind === 'find') this.collect(o, true); else if (!o.keep) this.remove(o); if (this.surf?.id) yield* this.down(); yield* this.walkTo(this.cat.x > this.geo.w / 2 ? this.geo.w + 110 : -110, 420, true); yield* this.quit(); }
+  *quit() { this.gone = true; if (this.all.every((w) => w.gone)) this.desk.send('bye'); for (;;) yield 9; }
 
   // ---- little things that float ---------------------------------------------
   puff(draw, w, x, y, o) { if (this.fx.length > 90) return; const s = Object.assign(sprite(w, w, w / 2, w / 2, draw, this.cat.scale, 9), { x, y, vx: 0, vy: 0, g: 0, life: 1.4, t: 0, vr: 0, grow: .25, wob: 0 }, o); this.fx.push(s); this.root.append(s.el); s.put(); }
@@ -319,18 +332,19 @@ export class World {
   // ---- frame ----------------------------------------------------------------
   step(dt) {
     this.t += dt; const c = this.cat, m = this.mouse; if (m.nx !== undefined) { const vx = (m.nx - m.x) / dt, vy = (m.ny - m.y) / dt, k = 1 - Math.exp(-dt * 22); if (m.x > -900) { m.vx += (vx - m.vx) * k; m.vy += (vy - m.vy) * k; } m.x = m.nx; m.y = m.ny; m.still = Math.hypot(m.vx, m.vy) < 12 ? m.still + dt : 0; }
-    this.energy = clamp(this.energy + (this.asleep ? dt / 90 : -dt / 900), .05, 1); this.ride = Math.max(0, (this.ride || 0) - dt * 1.3); this.keys *= Math.exp(-dt / 1.8);
+    this.energy = clamp(this.energy + (this.asleep ? dt / 90 : -dt / 900 * (this.nat.tires || 1)), .05, 1); this.ride = Math.max(0, (this.ride || 0) - dt * 1.3); this.keys *= Math.exp(-dt / 1.8);
 
     // petting: move the cursor over the cat, no click needed
     this.sink.step(dt); const ghost = this.t < this.ghostT || this.seek || this.sink.x > 4 || this.prop('wand'), over = !this.hidden && this.mode === 'ground' && !this.menuOpen && !ghost && !!c.hit(m.x - c.x, m.y - c.y), sp = Math.hypot(m.vx, m.vy); this.over = over;
     this.petAcc = clamp(this.petAcc + (over && sp > 25 && sp < 1600 ? dt : -dt * .7), 0, .9); if (this.petAcc > .45) this.petT = 1; this.petT = Math.max(0, this.petT - dt); const was = this.petting; this.petting = this.petT > 0 && !this.pressed;
     if (this.petting) { if (!was) { this.heartT = 0; this.petStart = this.t; } this.heartT -= dt; if (this.heartT < 0) { this.heart(); this.heartT = rnd(.45, .8); this.settings.pets++; this.dirty = true; } if (this.t - this.petStart > 1.6 && !this.told) { this.told = true; this.tell('petted'); } if (this.t - this.petStart > 6 && !this.asleep && !c.inBox && c.pose !== 'belly' && !this.busy) { c.set('belly', {}, 6); c.play('squirm', 0, ACTS.squirm); } } else if (was) { this.told = false; if (c.pose === 'belly' && !this.asleep) { c.stop(); c.set('sit', {}, 8); } if (this.dirty) { this.dirty = false; this.desk.send('set', { pets: this.settings.pets }); } }
+    if (this.petting && this.nat.timid && this.t - this.petStart > 3) this.trust = true; if (this.nat.timid && !this.trust && sp > 1500 && this.mode === 'ground' && !this.busy && !this.asleep && !c.inBox && !this.menuOpen && !ghost && this.surf && !this.surf.perch && this.t > (this.flinchT || 0) && Math.hypot(m.x - c.x, m.y - c.y + 30 * c.scale) < 170) { this.flinchT = this.t + 40; this.do(this.flinch()); }
     // wiggle the cursor next to him and he can't help it
     const ws = Math.abs(m.vx) > 220 ? Math.sign(m.vx) : 0; if (ws && ws !== this.wigS) { this.wigS = ws; this.wig++; } this.wig = over || this.petting ? 0 : this.wig * Math.exp(-dt / .7);
     if (this.wig > 3 && this.mode === 'ground' && !this.busy && !this.asleep && !this.pressed && !this.menuOpen && !c.inBox && !this.typing && this.t - this.huntT > 10 && Math.hypot(m.x - c.x, m.y - c.y + 30 * c.scale) < 330) { this.wig = 0; this.do(this.hunt(true)); }
     c.blissT = this.petting ? 1 : 0; this.purring = this.petting ? .38 : this.asleep && over ? .16 : 0;
 
-    this.think(dt); if (c.inBox && (this.goal || this.mode !== 'ground')) this.leaveBox(); // the box stays put, whatever happens
+    this.think(dt); this.stepPaw(dt); if (c.inBox && (this.goal || this.mode !== 'ground')) this.leaveBox(); // the box stays put, whatever happens
     if (this.mode === 'ground') {
       const g = this.goal; let v = 0, dir = c.face; if (g) { const d = g.x - c.x; if (Math.abs(d) < 3 || (Math.sign(d) !== dir && !c.turning && Math.abs(d) < 30)) this.goal = null; else { if (Math.sign(d) !== dir) c.face = Math.sign(d); v = Math.min(g.speed, 14 + Math.sqrt(2 * (g.speed > 120 ? 900 : 210) * Math.abs(d))); } }
       const acc = c.speed < v ? (v > 120 ? 900 : 210) : (c.speed > 120 ? 1300 : 420); c.speed += clamp(v - c.speed, -acc * dt, acc * dt); c.x += c.speed * Math.cos(c.theta) * dt; const S = this.surf;
@@ -338,7 +352,7 @@ export class World {
     } else if (this.mode === 'air') {
       const py = c.y; this.vy = Math.min(this.vy + G * dt, 2300); c.x += this.vx * dt; c.y += this.vy * dt; const pad = 34 * c.scale, mid = c.y - pad; if (!this.target) { if (c.x < pad && !this.beyond(-5, mid)) { c.x = pad; this.vx = Math.abs(this.vx) * .4; } if (c.x > this.geo.w - pad && !this.beyond(this.geo.w + 5, mid)) { c.x = this.geo.w - pad; this.vx = -Math.abs(this.vx) * .4; } }
       c.rot.w = 11; c.rot.t = clamp(Math.atan2(this.vy, Math.abs(this.vx) + 420) * .55, -.5, .38) * c.dir; if (this.vy > 60 && c.pose === 'leap') c.set('fall', { wide: 0, earL: 0, earR: 0 }, 9);
-      if (this.vy > 0 && !this.target?.beyond) { const list = this.target ? [this.target.icon ? this.target : this.surfaces.find((q) => q.id === this.target.id && c.x > q.x1 - 25 && c.x < q.x2 + 25) || this.floor, this.floor] : this.surfaces; let hit = null; for (const s of list) if (py <= s.y + 2 && c.y >= s.y && c.x > s.x1 - 25 && c.x < s.x2 + 25 && (!hit || s.y < hit.y)) hit = s; if (!hit && c.y > this.geo.floor) hit = this.floor; if (hit) this.land(hit); }
+      if (this.vy > 0 && !this.target?.beyond) { const list = this.target ? [this.target.icon ? this.target : this.surfaces.find((q) => q.id === this.target.id && c.x > q.x1 - 25 && c.x < q.x2 + 25) || this.floor, this.floor] : this.surfaces; let hit = null; for (const s of list) if (py <= s.y + 2 && c.y >= s.y && c.x > s.x1 - (s.id ? 9 : 25) && c.x < s.x2 + (s.id ? 9 : 25) && (!hit || s.y < hit.y)) hit = s; if (!hit && c.y > this.geo.floor) hit = this.floor; if (hit) this.land(hit); }
     } else if (this.mode === 'held') {
       const k = 1 - Math.exp(-dt * 38); const no = this.t < (this.crossWait || 0), hx = no ? clamp(m.x, 20, this.geo.w - 20) : m.x, hy = no ? clamp(m.y, 20, this.geo.h - 20) : m.y; c.x += (hx - c.x) * k; c.y += (hy + 62 * c.scale - c.y) * k; c.swing.step(dt, clamp(m.vx * -.00085, -.95, .95)); if (Math.abs(m.vx) > 420) c.face = Math.sign(m.vx);
     }
@@ -353,17 +367,19 @@ export class World {
   }
   // Nothing outstays its story. Whatever cuts it short (you pick him up, call him, feed him), what he was using goes away by itself: in how many seconds, or 0 to stay.
   stray(o) {
-    const w = o.owner, cut = w.brain !== o.gen, k = o.kind;
+    const w = o.owner, cut = w.brain !== o.gen, k = o.kind; if (o.keep) return 0;
+    if (k === 'find') { if (o.mouth && cut) Object.assign(o, { mouth: null, free: true, vx: 0, vy: 0 }); if (o.held || o.mouth || o.vx || o.vy || o.still === undefined) o.still = this.t; if (this.t - o.still > 45) this.collect(o, true); return 0; }
     if (k === 'gift') return cut || (!w.hidden && w.rim == null) ? 3.5 : 0; // he is out
-    if (k === 'box') return o.home ? +!!w.dismissed : cut && w.boxProp !== o && w.buddy?.boxProp !== o ? 9 : 0;
+    if (k === 'box') return o.home ? +!!w.dismissed : cut && !w.all.some((q) => q.boxProp === o) ? 9 : 0;
     if (k === 'bowl' || k === 'mug') return cut ? 6 : 0;
     if (k === 'jar') return this.t - Math.max(o.used || 0, o.born) > 48 ? 1 : 0;
     if (k === 'ball' || k === 'fish') { if (o.held || o.mouth || o.vx || o.vy || o.still === undefined) o.still = this.t; return this.t - o.still > 30 ? 1 : 0; }
     return 0;
   }
   stepProps(dt) {
-    const F = this.geo.floor;
+    const F = this.geo.floor; if (this.lead) { const q = this.props.seen; if (!q || q[0] !== this.settings.things || q[1] !== this.geo || q[2] !== this.cat.scale) this.furnish(); }
     if (this.lead) for (const o of this.props) {
+      if (o.keep) { this.stepThing(o, dt); continue; }
       if (o.dying) { o.dying -= dt; const k = clamp(o.dying / .3); o.sx = o.sy = k; o.a = k; if (o.dying <= 0) { o.el.remove(); this.props.delete(o); continue; } }
       const s = o.leave || o.dying ? 0 : this.stray(o); if (s) o.leave = this.t + s; if (o.leave && this.t > o.leave) this.remove(o);
       if (o.kind === 'wand') this.stepWand(o, dt);
@@ -371,7 +387,7 @@ export class World {
       else if (o.held) { const k = 1 - Math.exp(-dt * 40); o.x += (this.mouse.x - o.x) * k; o.y += (this.mouse.y - o.y) * k; o.rot += this.mouse.vx * dt * .03; }
       else if (o.perch) { const q = o.perch, [x, y] = q.headPos(), z = q.cat.scale, tx = x + 3 * z * q.cat.dir, ty = y - 25 * z, k = 1 - Math.exp(-dt * 4.5); o.x += (tx - o.x) * k; o.y += (ty - o.y) * k; o.landed ||= Math.hypot(tx - o.x, ty - o.y) < 2.5; o.ph += dt; o.vx = o.vy = 0; o.rot *= .95; o.sx = o.landed ? .55 + .45 * Math.abs(Math.sin(o.ph * 2.2)) : .3 + .7 * Math.abs(Math.sin(o.ph * 17)); } // sitting on somebody's head
       else if (o.fly) { o.landed = false; o.ph += dt; const [gx, gy] = o.goal(), wx = Math.sin(o.ph * 1.7) * 46 + Math.sin(o.ph * 3.1) * 16, wy = Math.sin(o.ph * 2.6) * 24 + Math.sin(o.ph * 9) * 5; o.vx += ((gx + wx - o.x) * 5 - o.vx * 3.6) * dt; o.vy += ((gy + wy - o.y) * 5 - o.vy * 3.6) * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.rot = clamp(o.vx * .002, -.5, .5); o.sx = .3 + .7 * Math.abs(Math.sin(o.ph * 17)); }
-      else if ((o.kind === 'ball' || o.kind === 'fish') && o.free) { const py = o.y; o.vy += G * .8 * dt; o.x += o.vx * dt; o.y += o.vy * dt; const r = o.r; let S = null; for (const s of this.surfaces) if (o.vy > 0 && py + r <= s.y + 3 && o.y + r >= s.y && o.x > s.x1 && o.x < s.x2 && (!S || s.y < S.y)) S = s; if (!S && o.y + r > F) S = this.floor; if (S) { o.y = S.y - r; if (o.vy > 130) { play('bounce', clamp(o.vy / 900)); o.vy *= o.kind === 'fish' ? -.3 : -.52; } else o.vy = 0; o.vx *= Math.exp(-dt * (o.kind === 'fish' ? 5 : .9)); if (o.kind === 'fish') o.rot *= Math.exp(-dt * 9); if (Math.abs(o.vx) < 7) o.vx = 0; } if (o.x < r) { o.x = r; o.vx = Math.abs(o.vx) * .7; } if (o.x > this.geo.w - r) { o.x = this.geo.w - r; o.vx = -Math.abs(o.vx) * .7; } o.rot += o.vx * dt / r; }
+      else if ((o.kind === 'ball' || o.kind === 'fish' || o.kind === 'find') && o.free) { const py = o.y; o.vy += G * .8 * dt; o.x += o.vx * dt; o.y += o.vy * dt; const r = o.r; let S = null; for (const s of this.surfaces) if (o.vy > 0 && py + r <= s.y + 3 && o.y + r >= s.y && o.x > s.x1 && o.x < s.x2 && (!S || s.y < S.y)) S = s; if (!S && o.y + r > F) S = this.floor; if (S) { o.y = S.y - r; if (o.vy > 130) { play('bounce', clamp(o.vy / 900)); o.vy *= o.kind === 'ball' ? -.52 : -.3; } else o.vy = 0; o.vx *= Math.exp(-dt * (o.kind === 'ball' ? .9 : 5)); if (o.kind !== 'ball') o.rot *= Math.exp(-dt * 9); if (Math.abs(o.vx) < 7) o.vx = 0; } if (o.x < r) { o.x = r; o.vx = Math.abs(o.vx) * .7; } if (o.x > this.geo.w - r) { o.x = this.geo.w - r; o.vx = -Math.abs(o.vx) * .7; } o.rot += o.vx * dt / r; }
       else if (o.fragile) { o.vy += G * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.rot += o.vr * dt; if (o.y > F && !o.broken) this.shatter(o); }
       else if (o.loose) { o.vy += 1300 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.rot += (o.vr || 0) * dt; if (o.y > F && o.vy > 0) { o.y = F; o.vy *= -.3; o.vx *= .5; o.vr *= .3; if (Math.abs(o.vy) < 60) { o.loose = false; o.rot = Math.round(o.rot / Math.PI) * Math.PI; o.leave = this.t + 9; } } }
       else if (o.heavy && !o.rest) { o.vy += G * dt; o.y += o.vy * dt; if (o.y >= F) { o.y = F; o.rest = true; if (o.spring) o.spring.v = 4.5; play('land'); } }
@@ -383,23 +399,24 @@ export class World {
     const c = this.cat, s = c.scale, d = window.devicePixelRatio || 1, key = s + '|' + d; if (key !== this.canvasKey) { this.canvasKey = key; this.el.width = Math.ceil(CW * s * d); this.el.height = Math.ceil((UP + DOWN) * s * d); this.el.style.width = CW * s + 'px'; this.el.style.height = (UP + DOWN) * s + 'px'; }
     const g = this.el.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.el.width, this.el.height); this.el.style.display = this.hidden ? 'none' : '';
     if (!this.hidden) { const px = Math.round((c.x - CW * s / 2) * d) / d, py = Math.round((c.y - UP * s) * d) / d; this.el.style.transform = `translate3d(${px}px,${py}px,0)`; g.setTransform(d, 0, 0, d, (c.x - px) * d, (c.y - py) * d); const down = this.sink.x, cut = this.rim != null || Math.abs(down) > .3; if (cut) { g.save(); if (down > 0 || this.rim != null) { g.beginPath(); g.rect(-CW, -UP * 2, CW * 2, UP * 2 + (this.rim != null ? this.rim - c.y : 0)); g.clip(); } g.translate(0, down * s); } const b = this.boxProp; if (b) { c.squash.x = 0; const v = clamp(b.spring.x, -.3, .3); c.draw(g, this.wearF, (q) => { q.save(); q.scale(1 + v * .7, 1 - v); A.boxBack(q); q.restore(); }, (q) => { q.save(); q.scale(1 + v * .7, 1 - v); A.boxFront(q); q.restore(); }); } else c.draw(g, this.wearF); if (cut) g.restore(); }
-    for (const o of this.props) o.put(); for (const f of this.fx) f.put();
+    if (this.lead) for (const o of this.props) o.put(); for (const f of this.fx) f.put();
   }
   get calm() { return this.mode === 'ground' && !this.goal && !this.petting && this.cat.speed < 1 && !this.fx.length && !this.cat.act && Math.abs(this.sink.v) < 2 && ![...this.props].some((o) => o.fly || o.rope || o.vx || (o.vy && !o.rest) || o.held); }
 
   // ---- hands ----------------------------------------------------------------
   under(x, y) {
     const c = this.cat, down = this.sink.x * c.scale; if (this.seek && down > 20 * c.scale) return Math.abs(x - c.x) < 34 * c.scale && y < c.y + 4 && y > c.y + down - 104 * c.scale ? c : null;
-    for (const o of this.props) { if (o.kind === 'fish' && !o.mouth && Math.hypot(x - o.x, y - o.y) < o.r + 7) return o; if (o.kind === 'jar' && Math.abs(x - o.x) < 19 * c.scale && y < o.y && y > o.y - 50 * c.scale) return o; if (o.kind === 'ball' && Math.hypot(x - o.x, y - o.y) < o.r + 7) return o; if (o.kind === 'gift' && !o.opened && Math.abs(x - o.x) < 34 * c.scale && y < o.y && y > o.y - 66 * c.scale) return o; } if (this.t < this.ghostT || this.sink.x > 20) return null; if (!this.hidden && c.hit(x - c.x, y - c.y)) return c; if (c.inBox && Math.abs(x - c.x) < 34 * c.scale && y < c.y && y > c.y - 36 * c.scale) return c; return null; }
-  press(x, y) { const u = this.under(x, y); this.pressed = u; this.pressAt = [x, y]; if (u && (u.kind === 'ball' || u.kind === 'fish')) { u.held = true; u.free = false; this.desk.send('carry', true); } if (u && u.kind === 'jar') return this.takeTreat(u, x, y); if (u && u.kind === 'gift') u.opened = true; return u; }
+    for (const o of this.props) { if (o.kind === 'find' && !o.mouth && !o.dying && Math.hypot(x - o.x, y - o.y) < o.r + 10) return o; if (o.kind === 'fish' && !o.mouth && Math.hypot(x - o.x, y - o.y) < o.r + 7) return o; if (o.kind === 'jar' && Math.abs(x - o.x) < 19 * c.scale && y < o.y && y > o.y - 50 * c.scale) return o; if (o.kind === 'ball' && Math.hypot(x - o.x, y - o.y) < o.r + 7) return o; if (o.kind === 'gift' && !o.opened && Math.abs(x - o.x) < 34 * c.scale && y < o.y && y > o.y - 66 * c.scale) return o; } if (this.t < this.ghostT || this.sink.x > 20) return null; if (!this.hidden && c.hit(x - c.x, y - c.y)) return c; if (c.inBox && Math.abs(x - c.x) < 34 * c.scale && y < c.y && y > c.y - 36 * c.scale) return c; for (const o of this.props) { const k = c.scale; if (o.kind === 'bed' && Math.abs(x - o.x) < 54 * k && y < o.y + 1 && y > o.y - 24 * k) return o; if (o.kind === 'post' && y < o.y + 1 && y > o.y - 93 * k && Math.abs(x - o.x) < (y < o.y - 78 * k ? 31 : y > o.y - 9 * k ? 25 : 9) * k) return o; } return null; }
+  press(x, y) { const u = this.under(x, y); this.pressed = u; this.pressAt = [x, y]; if (u?.kind === 'find') { this.pressed = null; this.collect(u); return u; } if (u && (u.kind === 'ball' || u.kind === 'fish')) { u.held = true; u.free = false; this.desk.send('carry', true); } if (u && u.kind === 'jar') return this.takeTreat(u, x, y); if (u && u.kind === 'gift') u.opened = true; return u; }
   takeTreat(jar, x, y) { // out of the jar and into your hand
     if (jar.left < 1) { this.pressed = null; return jar; } jar.left--; jar.used = this.t; jar.leave = 0; jar.spring.v = 3; jar.paint((g) => A.jar(g, jar.left)); play('pop'); this.pressed = this.drop('fish', x, y, 40, 26, 20, 13, A.fish, 8, { held: true, r: 7 * this.cat.scale }); this.desk.send('carry', true); return this.pressed;
   }
-  drag(x, y) { const u = this.pressed; if (this.t - (this.crossT ?? -9) > .25) { this.mouse.nx = x; this.mouse.ny = y; } if (u === this.cat && !this.seek && this.mode !== 'held' && !(this.busy && this.hidden) && Math.hypot(x - this.pressAt[0], y - this.pressAt[1]) > 6) this.pickUp(); }
+  drag(x, y) { const u = this.pressed; if (u?.keep && !u.held && Math.hypot(x - this.pressAt[0], y - this.pressAt[1]) > 5) { u.held = true; u.falling = false; this.vacate(u); for (const w of this.all) w.rebuild(); this.desk.send('carry', true); } if (this.t - (this.crossT ?? -9) > .25) { this.mouse.nx = x; this.mouse.ny = y; } if (u === this.cat && !this.seek && this.mode !== 'held' && !(this.busy && this.hidden) && Math.hypot(x - this.pressAt[0], y - this.pressAt[1]) > 6) this.pickUp(); }
   pickUp() { const c = this.cat; this.endGames(); this.into = ''; this.tell('held'); this.asleep = false; this.leaveBox(); this.mode = 'held'; this.surf = null; this.goal = null; this.target = null; this.lookAt = null; this.busy = false; this.brain = null; this.desk.send('carry', true); this.wait = () => this.mode !== 'held'; c.speed = 0; c.held = true; c.air = false; c.mood = 'calm'; c.set('hang', {}, 13); c.play('dangle', 0, ACTS.dangle); this.desk.send('track', 0); }
   release() {
     const u = this.pressed, c = this.cat, m = this.mouse; this.pressed = null; if (!u) return; this.desk.send('carry', false);
-    if (u.kind === 'fish') { Object.assign(u, { held: false, free: true, vx: clamp(m.vx, -1300, 1300), vy: clamp(m.vy, -1300, 1000) }); }
+    if (u.keep) { if (u.held) { u.held = false; u.falling = true; u.vy = 0; } }
+    else if (u.kind === 'fish') { Object.assign(u, { held: false, free: true, vx: clamp(m.vx, -1300, 1300), vy: clamp(m.vy, -1300, 1000) }); }
     else if (u.kind === 'ball') { u.held = false; u.free = true; u.vx = clamp(m.vx, -1500, 1500); u.vy = clamp(m.vy, -1500, 1200); u.born = this.t; this.ballgame(); }
     else if (this.mode === 'held') { c.held = false; c.rot.x = c.swing.x; c.swing.x = 0; c.stop(); this.mode = 'air'; c.air = true; this.vx = clamp(m.vx * .8, -1100, 1100); this.vy = clamp(m.vy * .8, -1300, 900); c.set('fall', {}, 14); this.brain = this.recover(); this.wait = 0; }
     else if (u === c && !this.petting) this.poke();
@@ -410,4 +427,4 @@ export class World {
   *shyly() { this.cat.set('shy', {}, 12); this.heart(); yield 1.8; yield* this.sit(1.5); }
 }
 
-Object.assign(World.prototype, games, duo, notice);
+Object.assign(World.prototype, games, duo, notice, paws, home, nature);

@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  A hand-drawn cat that keeps you company while you work.<br>
+  A cat that keeps you company while you work.<br>
   It walks along your taskbar, naps on your windows, hunts your cursor<br>
   and pushes mugs off the edge while looking you in the eye.
 </p>
@@ -18,7 +18,7 @@
   <sub>Your system will show a warning the first time. <a href="#install">Here is what to click</a>.</sub>
 </p>
 
-It only runs when you open it and never starts with the computer. The first time, it arrives in a present.
+It only runs when you open it, unless you ask it to start with the computer. The first time, it arrives in a present. There is room for up to four.
 
 ## What it does all day
 
@@ -32,16 +32,16 @@ It only runs when you open it and never starts with the computer. The first time
     <td>Pushes mugs off the edge. Checks that you are watching first.</td>
   </tr>
   <tr>
-    <td><img src="docs/hunt.webp" width="100%" alt="A calico cat stalks the mouse cursor and pounces on it"></td>
+    <td><img src="docs/hunt.webp" width="100%" alt="A calico cat leaps at the mouse cursor, pulls it down to the taskbar and bats it away"></td>
     <td><img src="docs/watch.webp" width="100%" alt="A cream cat sits beside the cursor and follows the text being typed with its head"></td>
   </tr>
   <tr>
-    <td>Hunts your cursor. It never moves it, and your clicks still work.</td>
+    <td>Hunts your cursor, and drags it down when it catches it. Pull, and it lets go.</td>
     <td>Sits down to watch you work, and reads along as you type.</td>
   </tr>
 </table>
 
-It also chases butterflies, gets the zoomies, climbs into boxes, grooms, stretches, and walks from one monitor to the next.
+It also chases butterflies, gets the zoomies, climbs into boxes, stretches, washes itself from nose to tail, and walks from one monitor to the next.
 
 ## Play with it
 
@@ -68,23 +68,31 @@ It also chases butterflies, gets the zoomies, climbs into boxes, grooms, stretch
 | --- | --- |
 | Click it | says something |
 | Drag it | hangs from your hand; let go to drop or throw it |
-| Wiggle the cursor next to it | wiggles its bum and pounces |
+| Wiggle the cursor next to it | wiggles its bum, pounces and drags the cursor away |
 | Throw the yarn ball | runs after it |
 | Right-click it | opens its menu |
 | Press `Ctrl+Alt+C` | comes running to your cursor |
 
-## Get it a friend
+## Up to four cats
 
 <p align="center">
-  <img src="docs/zoomies.webp" width="100%" alt="A grey cat starts running, a ginger cat leaps over it and both race back and forth">
+  <img src="docs/four.webp" width="100%" alt="Four cats walk along the taskbar in single file, sit down side by side and lean on each other">
 </p>
 
-Turn on **A friend for company** in the menu and a second cat moves in, with its own name, coat and outfit. It is always the same cat, even if you switch it off for a while.
+Add them one by one in the window. Each has its own name, coat and outfit, and you can send any of them home for a while: the same cat comes back.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/football.webp" width="100%" alt="Two cats pass a yarn ball to each other"></td>
-    <td width="50%"><img src="docs/box.webp" width="100%" alt="A ginger cat pats a box with a grey cat hiding inside, who pops up and startles it"></td>
+    <td width="50%"><img src="docs/bath.webp" width="100%" alt="A grey cat is washing itself; a ginger cat walks over and licks its head"></td>
+    <td width="50%"><img src="docs/zoomies.webp" width="100%" alt="A grey cat starts running, a ginger cat leaps over it and both race back and forth"></td>
+  </tr>
+  <tr>
+    <td>They help each other wash.</td>
+    <td>When one gets the zoomies, the others are not going to sit there.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/football.webp" width="100%" alt="Two cats pass a yarn ball to each other"></td>
+    <td><img src="docs/box.webp" width="100%" alt="A ginger cat pats a box with a grey cat hiding inside, who pops up and startles it"></td>
   </tr>
   <tr>
     <td>They play football with the yarn ball.</td>
@@ -92,39 +100,75 @@ Turn on **A friend for company** in the menu and a second cat moves in, with its
   </tr>
 </table>
 
-They notice what the other one is doing and join in. They chase each other, hunt the same butterfly, play hide-and-seek, box without claws, groom each other and sleep in a heap. Pet one, and the other may come over, jealous.
+They notice what the others are doing and join in, or sit down to watch. They chase each other, hunt the same butterfly, play hide-and-seek, box without claws, go on patrol in single file and sleep in a heap. Pet one, and another may come over, jealous.
+
+Each one can have its own character:
+
+| Character | What it is like |
+| --- | --- |
+| **Easygoing** | a bit of everything, no drama |
+| **Rascal** | pats tails and runs, pushes mugs off windows, never tired |
+| **Sleepy** | nods off sitting up |
+| **Cuddly** | rubs against your cursor, makes biscuits, licks everyone |
+| **Shy** | peeks over the taskbar, and jumps if you rush, until you stroke it |
+
+## A home on your taskbar
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/bed.webp" width="100%" alt="A dark-masked cat hops into a pink bed, turns round, kneads it and has a wash with one leg in the air"></td>
+    <td width="50%"><img src="docs/scratch.webp" width="100%" alt="A cream cat stretches up and scratches a post, which wobbles"></td>
+  </tr>
+  <tr>
+    <td><b>Beds.</b> They turn round and round, make biscuits, and settle in.</td>
+    <td><b>Scratching posts.</b> With the best seat in the house on top.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/gift.webp" width="100%" alt="A tuxedo cat walks in with a star in its mouth and leaves it in front of the cursor"></td>
+    <td><img src="docs/photo.png" width="100%" alt="A picture of four cats in a living room, each with its name: one sits, one sleeps in a bed, one lies down and one is in a box"></td>
+  </tr>
+  <tr>
+    <td><b>Treasures.</b> Now and then one goes off and comes back with something for you. There are 16 to collect.</td>
+    <td><b>Photos.</b> Everyone in the picture, on the background you like, to save or copy.</td>
+  </tr>
+</table>
+
+Drag the furniture wherever you want it. It stays there, and each monitor keeps its own.
 
 ## Make it yours
 
 <p align="center">
-  <img src="docs/looks.png" width="100%" alt="The seven coats: Ginger, Biscuit, Cloud, Smoky, Tuxedo, Calico and Mocha">
+  <img src="docs/looks.png" width="100%" alt="The eight coats: Ginger, Biscuit, Cloud, Smoky, Tuxedo, Calico, Mocha and Garralina">
 </p>
 
-<img src="docs/menu.png" width="250" align="right" alt="The cat's menu, with games, toys, coats, outfits, sizes and settings">
+There are eight coats, and an editor to make your own cat: the pattern, every colour, and the socks. The last one, Garralina, is a real cat, ear notch and all.
 
-Right-click the cat to open its menu. There you can choose:
+<p align="center">
+  <img src="docs/app.png" width="100%" alt="The window, with four cats: name, character, coat and outfit of the one that is selected">
+</p>
 
-- its **name**, and whether it is female or male
-- one of **seven coats**
-- an **outfit**: bell, bow, scarf, Santa hat, or whatever suits the season
-- one of **four sizes**
-- a game or a toy
-- whether it makes sounds
+<img src="docs/menu.png" width="340" align="right" alt="The menu of a cat, with its games">
 
-The menu is in English or Spanish, depending on your system.
+Right-click a cat for the quick things: call it, play, feed it, put it to bed. **Open Desktop Cat** takes you to the window, where you will find:
 
-To say goodbye, choose **Bye for now** there or in the tray icon. The cat says bye and walks off the screen.
+- the **cats**: name, character, coat and outfit
+- every **game**, for one of them or for everyone
+- the **furniture**, the **treasures** and the **photos**
+- the **settings**: four sizes, sounds, a soft purr in the background to concentrate, what the cats may touch, whether they start with the computer, and the language (English or Catalan)
+
+To say goodbye, choose it in that menu or in the tray icon. They say bye and walk off the screen.
 
 <br clear="both">
 
 ## Made for people with work to do
 
-- **It stays out of the way.** Clicks pass straight through everything except the cat, its toys and its menu, and it never takes keyboard focus unless you open the menu.
+- **It stays out of the way.** Clicks pass straight through everything except the cats and their things, and they never take keyboard focus unless you open the menu or the window.
+- **You always win.** When it gets hold of your cursor, a click, a key or a firm pull sets it free. It never touches it while you hold a button down, and *May move my cursor* turns it off.
 - **It hides when it should.** It leaves by itself when an app goes fullscreen, and the tray icon hides it instantly.
 - **Nobody else has to know.** *Invisible on screen share* keeps it on your screen but out of calls and recordings.
-- **It is light.** Two cats together use about 100 to 130 MB of memory on Windows.
+- **It is light.** One cat or four, it uses about 100 to 110 MB of memory on Windows. The window takes some 45 MB more, only while it is open.
 - **It is private.** It makes no network requests. It reads where your windows are, never their titles or contents. It notices *that* you are typing, never which keys.
-- **It is a bit naughty.** It may slide a desktop icon around. The icons go back when it leaves or when you choose *Tidy my icons*, and you can turn this off.
+- **It is a bit naughty.** It may slide a desktop icon around. The icons go back when it leaves or when you choose *Tidy my icons now*, and you can turn this off.
 
 ## Install
 
@@ -141,7 +185,7 @@ Windows and macOS warn you because the app is not signed with a paid certificate
 On Windows it installs for your user only, without admin rights. Open it from the Start menu and uninstall it from Settings, like any other app.
 
 > [!NOTE]
-> The cat was born on Windows. The Mac and Linux versions are new and little tested. There it stays on the floor: it can't climb on windows, move icons or hide by itself from fullscreen apps yet. On Linux, an X11 session works best. On Wayland the cat may not notice the cursor.
+> The cat was born on Windows. The Mac and Linux versions are new and little tested. There it stays on the floor: it can't climb on windows, move icons or the cursor, or hide by itself from fullscreen apps yet. On Linux, an X11 session works best. On Wayland the cat may not notice the cursor.
 
 ## Build it yourself
 
@@ -160,12 +204,17 @@ There are no sprites or video: every cat is drawn in code, frame by frame, on a 
 | --- | --- |
 | `cat-art.js`, `props-art.js` | the drawings |
 | `cat.js` | how it moves |
-| `world.js` | what it decides to do |
-| `games.js` | the games with you |
-| `duo.js`, `notice.js` | what two cats do together, and how one reacts to the other |
+| `world.js`, `nature.js` | what it decides to do, and what each character is like |
+| `games.js`, `paws.js` | the games with you, and its paw on your cursor |
+| `duo.js`, `notice.js` | what cats do together, and how they react to each other |
+| `home.js`, `home-art.js` | the furniture and the treasures |
+| `menu.js`, `panel/` | the menu on a cat, and the window |
+| `text.js` | every word, in each language |
+
+The website is in `site/`. `node scripts/site.mjs` builds it into `docs/`.
 
 Every push to `main` that changes the app builds, installs and opens the cat on Windows, macOS and Linux. If that works on all of them, the installers are published as the latest release and the last number of the version goes up by itself. To start a new series, such as 1.2, change `version` in `package.json`.
 
-## Credits
+## Credits and licence
 
-All the art and animation is original. The sounds are CC0 or public domain, and are listed in [CREDITS.md](CREDITS.md).
+All the art and animation is original. The sounds are CC0 or public domain, and are listed in [CREDITS.md](CREDITS.md). The code is under the [MIT License](LICENSE).

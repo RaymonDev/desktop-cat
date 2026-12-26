@@ -102,7 +102,7 @@ export class Cat {
     if (this.held) { g.translate(0, -62); g.rotate(this.swing.x); g.translate(0, 62); }
     if (Math.abs(this.rot.x) > .001) { g.translate(0, -34); g.rotate(this.rot.x); g.translate(0, 34); }
     const q = clamp(this.squash.x, -.3, .32); g.scale(1 + q * .8, 1 - q);
-    if (under) under(g); g.scale(this.dir, 1); drawCat(g, p, COATS[this.coat], this.f); g.scale(this.dir, 1); if (over) over(g);
+    if (under) under(g); g.scale(this.dir, 1); this.f.mirror = this.dir < 0; drawCat(g, p, COATS[this.coat] || this.coat, this.f); g.scale(this.dir, 1); if (over) over(g);
     g.restore();
   }
   // Is a point (DIPs, relative to the feet) on the cat?  Returns 'head', 'body' or null.
@@ -120,6 +120,13 @@ export const ACTS = {
   groom: (p, t) => { const l = S(t * 7.2); p.fny += l * 3.4; p.fnx += l * 1.2; p.Hy += l * 1.5; p.tilt += l * .035; p.tongue = clamp(.5 + l * .8); },
   lick: (p, t) => { const l = S(t * 6.4); p.Hy += l * 3.2; p.Hx += l * 1.4; p.pitch += l * .06; p.tongue = clamp(.55 + l * .7); },
   wash: (p, t) => { const l = S(t * 5.4); p.fnx += 3 + l * 4; p.fny += -13 + l * 9; p.tilt += l * .07; p.tongue = 0; },
+  // the bath: long strokes, always the same way, tongue out on the way up
+  flank: (p, t) => { const l = S(t * 6); p.Hy -= l * 4; p.Hx += l * 1.6; p.tilt += l * .06; p.tongue = clamp(.5 + l * .9) * 1.3; },
+  chest: (p, t) => { const l = S(t * 6.6); p.Hy -= l * 3.6; p.pitch -= l * .1; p.tongue = clamp(.5 + l * .9) * 1.3; },
+  legup: (p, t) => { const l = S(t * 6); p.Hx -= l * 2.6; p.Hy -= l * 4.4; p.tilt -= l * .05; p.tongue = clamp(.5 + l * .9) * 1.3; p.bnx += S(t * 1.9) * 1.6; p.bny += S(t * 2.6) * 1.8; },
+  tailwash: (p, t) => { const l = S(t * 6.3); p.Hx += l * 3.4; p.Hy -= l * 1.2; p.tilt += l * .05; p.tongue = clamp(.5 + l * .9) * 1.3; p.tw += S(t * 1.7) * .16; },
+  biscuits: (p, t) => { const k = S(t * 6.2), a = Math.max(0, k), b = Math.max(0, -k); p.fnx += 6 + b * 1.5; p.fny -= a * 6.5; p.ffx += 7 + a * 1.5; p.ffy -= b * 6.5; p.cy += Math.abs(k) * -1.2; p.cx += k * .8; p.Hy += Math.abs(k) * -1 + 1; p.tilt += k * .05; }, // left, right, left, right
+  rake: (p, t) => { const k = S(t * 13.6); p.fny += k * 9; p.ffy -= k * 9; p.fnx -= Math.max(0, k) * 3; p.ffx -= Math.max(0, -k) * 3; p.tilt += k * .05; p.cy += Math.abs(k) * 1.2; p.hx += k * .8; },
   snatch: (p, t) => { const k = S(Math.min(1, t / .3) * Math.PI); p.fnx += k * 3; p.fny -= k * 7; p.ffx -= k * 1; p.ffy += k * 5; p.Hx += k * 2; }, // paws clap together
   yawn: (p, t) => { const k = ease(t / .5) * (1 - ease((t - 1.35) / .5)); p.mouth = k; p.eye = 1 - ease(k * 1.6); p.pitch -= .32 * k; p.Hy -= 2.5 * k; p.cy -= 1.5 * k; p.tilt -= .07 * k; p.earL -= .4 * k; p.earR -= .4 * k; },
   meow: (p, t) => { const k = S(Math.PI * clamp(t / .55)); p.mouth = k * .62; p.pitch -= .16 * k; p.Hy -= 1.5 * k; },

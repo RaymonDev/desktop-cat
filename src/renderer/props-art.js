@@ -1,14 +1,14 @@
 // Everything the cat owns. Same ink, same palette, same soft shading as the cat.
-const TAU = Math.PI * 2, INK = '#5a3423', W = 1.9;
+const TAU = Math.PI * 2; export const INK = '#5a3423', W = 1.9;
 // The canvas path does not survive painting inside a clip, so shapes that get an
 // interior are Path2D: body(g, path, colour, paintInside) fills, paints and inks.
-const body = (g, path, c, inside, w = W) => { g.fillStyle = c; g.fill(path); g.save(); g.clip(path); inside(); g.restore(); g.strokeStyle = INK; g.lineWidth = w; g.lineJoin = g.lineCap = 'round'; g.stroke(path); };
-const made = new Map(), PP = (k, fn) => { let p = made.get(k); if (!p) { p = new Path2D(); fn(p); made.set(k, p); } return p; }; // every shape is built once
-const E = (g, x, y, rx, ry, r = 0) => { g.beginPath(); g.ellipse(x, y, rx, ry, r, 0, TAU); };
-const poly = (g, pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
-const ink = (g, w = W, c = INK) => { g.strokeStyle = c; g.lineWidth = w; g.lineJoin = g.lineCap = 'round'; g.stroke(); };
-const fill = (g, c) => { g.fillStyle = c; g.fill(); };
-const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+export const body = (g, path, c, inside, w = W) => { g.fillStyle = c; g.fill(path); g.save(); g.clip(path); inside(); g.restore(); g.strokeStyle = INK; g.lineWidth = w; g.lineJoin = g.lineCap = 'round'; g.stroke(path); };
+const made = new Map(); export const PP = (k, fn) => { let p = made.get(k); if (!p) { p = new Path2D(); fn(p); made.set(k, p); } return p; }; // every shape is built once
+export const E = (g, x, y, rx, ry, r = 0) => { g.beginPath(); g.ellipse(x, y, rx, ry, r, 0, TAU); };
+export const poly = (g, pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
+export const ink = (g, w = W, c = INK) => { g.strokeStyle = c; g.lineWidth = w; g.lineJoin = g.lineCap = 'round'; g.stroke(); };
+export const fill = (g, c) => { g.fillStyle = c; g.fill(); };
+export const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
 
 // Centred on 0,0
 export function yarn(g, c = ['#ef7f86', '#d9636d', '#fbb0ae']) {
@@ -67,6 +67,10 @@ export function jar(g, left) {
 export function butterfly(g, flap) { for (const s of [-1, 1]) { g.save(); g.scale(s * (.25 + .75 * flap), 1); E(g, 5.2, -3.2, 5.2, 4.4, -.5); fill(g, '#8fb9f0'); ink(g, 1.4); E(g, 4, 3, 3.5, 3.1, .5); fill(g, '#b9a6f2'); ink(g, 1.4); E(g, 5.8, -3.6, 1.7, 1.4); fill(g, '#fff5d8'); g.restore(); } g.beginPath(); g.moveTo(0, -4); g.lineTo(0, 4.5); ink(g, 2.4); g.beginPath(); g.moveTo(0, -4); g.quadraticCurveTo(-1, -8, -3.4, -8.6); g.moveTo(0, -4); g.quadraticCurveTo(1, -8, 3.4, -8.6); ink(g, 1); }
 export function heart(g, x, y, s, c = '#f2797f', o = 1.5) { g.save(); g.translate(x, y); g.scale(s, s); g.beginPath(); g.moveTo(0, 6); g.bezierCurveTo(-10, -1, -7, -8, -3.2, -7); g.quadraticCurveTo(-.8, -6.6, 0, -4); g.quadraticCurveTo(.8, -6.6, 3.2, -7); g.bezierCurveTo(7, -8, 10, -1, 0, 6); fill(g, c); if (o) ink(g, o); g.restore(); }
 export function paw(g, x, y, s, c) { g.save(); g.translate(x, y); g.scale(s, s); g.fillStyle = c; E(g, 0, 2.4, 4.4, 3.6); g.fill(); for (const [a, b] of [[-5, -2], [-1.8, -4.8], [1.8, -4.8], [5, -2]]) { E(g, a, b, 1.7, 2.1, a * .06); g.fill(); } g.restore(); }
+
+// What an outfit is made of, for Cat.draw. 'auto' follows the seasons.
+export const season = (d = new Date(), m = d.getMonth()) => (m === 11 || (m === 0 && d.getDate() < 7) ? 'santa' : m < 2 || m === 10 ? 'scarf' : 'bell');
+export const dress = (w) => { if (w === 'auto') w = season(); return { hat: w === 'santa' ? santaHat : w === 'bow' ? bow : undefined, behindHead: w === 'scarf' ? scarf : w === 'bell' ? bell : undefined }; };
 
 // ---- things to wear --------------------------------------------------------
 export function santaHat(g, yaw, pit) {

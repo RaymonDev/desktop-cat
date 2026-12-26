@@ -1,0 +1,11 @@
+import { h } from '../kit.js';
+
+// One of a few: seg([[value, label], ...], now, pick)
+export function seg(items, now, fn, label) { const el = h('div', { className: 'seg', role: 'radiogroup', 'aria-label': label || '' }, items.map(([v, text, title]) => h('button', { role: 'radio', title: title || '', 'aria-checked': String(v === now), className: v === now ? 'on' : '', data: { v: String(v) }, onclick: () => { choose(el, String(v)); fn(v); } }, text))); arrows(el); return el; }
+export function tiles(items, now, fn, label) { const el = h('div', { className: 'tiles', role: 'radiogroup', 'aria-label': label || '' }, items.map(([v, title, kid, style]) => h('button', { role: 'radio', title, 'aria-label': title, 'aria-checked': String(v === now), className: 'tile' + (v === now ? ' on' : ''), style, data: { v: String(v) }, onclick: () => { choose(el, String(v)); fn(v); } }, kid))); arrows(el); return el; }
+export const choose = (el, v) => { for (const b of el.querySelectorAll('[role=radio]')) { const on = b.dataset.v === String(v); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); } };
+const arrows = (el) => el.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const l = [...el.querySelectorAll('[role=radio]')], b = l[(l.indexOf(document.activeElement) + d + l.length) % l.length]; b.focus(); b.click(); });
+export const toggle = (on, fn, label) => h('input', { type: 'checkbox', className: 'toggle', role: 'switch', checked: !!on, 'aria-label': label, onchange: (e) => fn(e.target.checked) });
+export const head = (title, lead, end) => h('div', { className: 'head' }, h('div', {}, h('h1', {}, title), lead && h('p', {}, lead)), end && h('div', { className: 'end' }, end));
+// Draws while it is on show: fn(dt). 30 times a second is plenty for a portrait.
+export function loop(fn) { let id, last = performance.now(), stop = false; const f = (now) => { if (stop) return; id = requestAnimationFrame(f); if (document.hidden || now - last < 31) return; const dt = Math.min(.05, (now - last) / 1000); last = now; fn(dt); }; id = requestAnimationFrame(f); return () => { stop = true; cancelAnimationFrame(id); }; }

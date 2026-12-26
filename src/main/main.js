@@ -1,5 +1,5 @@
-const { app, BrowserWindow, Tray, Menu, screen, ipcMain, nativeImage, powerMonitor, globalShortcut } = require('electron');
-const fs = require('fs'), path = require('path');
+const { app, BrowserWindow, Tray, Menu, screen, ipcMain, nativeImage, powerMonitor, globalShortcut, shell, dialog, clipboard, ClipboardItem } = require('electron');
+const fs = require('fs'), path = require('path'), { load } = require('./settings.js'), startup = require('./startup.js'), { system, langOf, article } = require('./lang.js');
 const win32 = require('./platform.js'), WIN = process.platform === 'win32', MAC = process.platform === 'darwin', LINUX = !WIN && !MAC;
 
 // For tests: run the real app with nothing visible or audible, in a throwaway profile.
@@ -19,21 +19,32 @@ else if (!app.requestSingleInstanceLock()) app.quit(); else main();
 
 function main() {
   const file = path.join(app.getPath('userData'), 'settings.json');
-  const defaults = { name: 'Mochi', coat: 'ginger', wear: 'auto', sex: '', two: false, name2: 'Miso', sex2: '', coat2: 'smoky', wear2: 'none', size: .55, sound: true, icons: true, hideFullscreen: true, private: false, pets: 0, visits: 0, met: null };
-  let settings = { ...defaults }; try { settings = { ...defaults, ...JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch {}
-  if (settings.two || settings.name2 !== defaults.name2) settings.met2 = true; // from then on the friend keeps the coat you gave it
+  let settings = load(null); try { settings = load(JSON.parse(fs.readFileSync(file, 'utf8'))); } catch {}
+  const names = (plain) => { const ca = lang() === 'ca', l = settings.cats.filter((c) => c.in).map((c) => (ca && !plain ? article(c.name, c.sex) : c.name)); return l.length > 1 ? l.slice(0, -1).join(', ') + (ca ? ' i ' : ' and ') + l.at(-1) : l[0]; };
   let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 400); };
   const saveNow = () => { clearTimeout(saveT); try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(settings, null, 1)); } catch {} };
-  const es = () => (app.getLocale() || 'en').toLowerCase().startsWith('es');
+  const sys = system(app.getPreferredSystemLanguages()), lang = () => langOf(settings, sys); app.commandLine.appendSwitch('lang', lang() === 'ca' ? 'ca' : 'en-US');
 
-  let win, tray, display, tracked = [0, 0], hidden = false, userHidden = false, quitting = false;
+  let win, tray, display, tracked = [0, 0, 0, 0], hidden = false, userHidden = false, quitting = false;
   const icons = new win32.DesktopIcons(), moved = new Map(); // index → where the icon was, and where the cat left it
   const send = (ch, d) => { if (win && !win.isDestroyed()) win.webContents.send(ch, d); };
+
+  // The window: everything there is to choose, at leisure. It only exists while it is open, and shares its process with the cats.
+  let panel, panelId = 0; const tell = (ch, d) => { if (panel && !panel.isDestroyed()) panel.webContents.send(ch, d); };
+  function openPanel(page) {
+    if (panel) { if (panel.isMinimized()) panel.restore(); if (!STEALTH) panel.focus(); if (page) tell('page', page); return; } if (userHidden) { userHidden = false; show(); trayMenu(); }
+    const W = 1080, H = 720, a = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea, w = Math.min(W, a.width - 40), hh = Math.min(H, a.height - 40);
+    panel = new BrowserWindow({ width: w, height: hh, x: Math.round(a.x + (a.width - w) / 2), y: Math.round(a.y + (a.height - hh) / 2), minWidth: Math.min(800, w), minHeight: Math.min(540, hh), show: false, title: 'Desktop Cat', icon: path.join(__dirname, '../../build/icon.png'), backgroundColor: '#fdf6e9', autoHideMenuBar: true, fullscreenable: false,
+      ...(WIN ? { titleBarStyle: 'hidden', titleBarOverlay: { color: '#f5e8d0', symbolColor: '#4a2c1e', height: 39 } } : MAC ? { titleBarStyle: 'hiddenInset' } : {}), webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true } });
+    panel.setMenu?.(null); panel.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); panel.webContents.on('will-navigate', (e) => e.preventDefault()); if (!app.isPackaged) panel.webContents.on('console-message', (e) => console.log('[panel]', e.message));
+    panel.once('ready-to-show', () => { if (!panel) return; if (STEALTH) { panel.setOpacity(0); panel.setSkipTaskbar(true); panel.showInactive(); } else panel.show(); if (WIN) panelId = Number(panel.getNativeWindowHandle().readBigUInt64LE()); send('panel', true); }); panel.on('closed', () => { panel = null; panelId = 0; send('panel', false); });
+    panel.loadFile(path.join(__dirname, '../../build/panel.html'), { hash: page || 'cats' });
+  }
 
   // physical pixels ↔ this monitor's DIPs
   const phys = () => screen.dipToScreenRect(null, display.bounds);
   const toLocal = (r) => { const p = phys(), s = display.scaleFactor; return { ...r, x: (r.x - p.x) / s, y: (r.y - p.y) / s, w: r.w / s, h: r.h / s }; };
-  const geometry = () => ({ ox: display.bounds.x, oy: display.bounds.y, w: display.bounds.width, h: display.bounds.height, floor: display.workArea.y + display.workArea.height - display.bounds.y, left: display.workArea.x - display.bounds.x, right: display.workArea.x + display.workArea.width - display.bounds.x,
+  const geometry = () => ({ id: display.id, ox: display.bounds.x, oy: display.bounds.y, w: display.bounds.width, h: display.bounds.height, floor: display.workArea.y + display.workArea.height - display.bounds.y, left: display.workArea.x - display.bounds.x, right: display.workArea.x + display.workArea.width - display.bounds.x,
     others: screen.getAllDisplays().filter((d) => d.id !== display.id).map((d) => ({ id: d.id, x: d.bounds.x - display.bounds.x, y: d.bounds.y - display.bounds.y, w: d.bounds.width, h: d.bounds.height, floor: d.workArea.y + d.workArea.height - display.bounds.y })) });
   function place(d) { display = d; win.setBounds(d.bounds); win.setBounds(d.bounds); lastWorld = ''; send('geometry', geometry()); } // twice: crossing DPIs rescales the first one
 
@@ -46,7 +57,7 @@ function main() {
       if (cover !== hidden) { hidden = cover; show(); }
     }
     if (hidden || userHidden) return;
-    const list = win32.listWindows(process.pid).map(toLocal).filter((r) => r.x < display.bounds.width && r.x + r.w > 0 && r.y < display.bounds.height && r.y + r.h > 0);
+    const list = win32.listWindows(process.pid, panelId).map(toLocal).filter((r) => r.x < display.bounds.width && r.x + r.w > 0 && r.y < display.bounds.height && r.y + r.h > 0);
     const msg = JSON.stringify(list); if (msg !== lastWorld) { lastWorld = msg; send('world', list); }
     const n = activity.take(), fg = win32.foreground(process.pid) ?? lastFg; if (n || fg !== lastFg) { lastFg = fg; send('work', { n, fg }); }
   }
@@ -66,15 +77,31 @@ function main() {
     for (const [i, m] of moved) { const o = now.get(i); if (o && Math.abs(o.x - m.x) < 12 && Math.abs(o.y - m.y) < 12 && icons.move(i, m.ox, m.oy)) n++; }
     moved.clear(); return n;
   }
-  const set = (o) => { Object.assign(settings, o); save(); if ('private' in o) win.setContentProtection(!!settings.private); if ('icons' in o && !o.icons) restoreIcons(); if ('name' in o) tray?.setToolTip(settings.name); send('settings', settings); trayMenu(); };
+  const set = (o) => { Object.assign(settings, o); save(); if ('private' in o) win.setContentProtection(!!settings.private); if ('icons' in o && !o.icons) restoreIcons(); if ('cats' in o || 'lang' in o) tray?.setToolTip(names()); send('settings', settings); tell('settings', settings); trayMenu(); };
 
   ipcMain.on('hot', (_e, on) => win.setIgnoreMouseEvents(!on || !!STEALTH));
   ipcMain.on('focus', (_e, on) => { if (STEALTH) return; win.setFocusable(on); win.setSkipTaskbar(true); if (on) win.focus(); else { win.blur(); win.setAlwaysOnTop(true, 'screen-saver'); } });
   ipcMain.on('carry', (_e, on) => { carrying = !!on; });
-  ipcMain.on('track', (_e, { who, id }) => { tracked[who ? 1 : 0] = id || 0; lr = '-'; });
+  // The cat's paw on your real cursor. A tug of war you always win: a click, a key, a firm pull or
+  // three seconds, and he loses it. If you haven't touched the mouse for a while he leaves it alone.
+  const mice = STEALTH ? { cursor: () => screen.dipToScreenPoint(screen.getCursorScreenPoint()), pressing: () => false, moveCursor() {} } : win32; let paw = null, pawOff = 0;
+  ipcMain.on('paw', (_e, o) => {
+    if (!o) { paw = null; return; } const now = Date.now(), lose = () => { paw = null; pawOff = now + 400; send('paw'); }; if (now < pawOff) return; if (!settings.paws || hidden || userHidden || carrying || mice.pressing()) return lose();
+    const c = mice.cursor(), s = display.scaleFactor, p = phys(); if (!paw || now - paw.at > 200) { if (now - activity.movedAt > 20000) return lose(); paw = { x: c.x, y: c.y, ux: 0, uy: 0, at: now, from: now }; }
+    const k = Math.exp((paw.at - now) / 250), ux = (paw.ux + c.x - paw.x) * k, uy = (paw.uy + c.y - paw.y) * k; if (Math.hypot(ux, uy) > 110 * s || now - paw.from > 3000 || now - activity.usedAt < 1200) return lose(); // u: how far you are pulling
+    const at = (v, a, n) => Math.round(Math.max(a + 2, Math.min(a + n - 3, v))), x = at(o.x * s + p.x + ux * .35, p.x, p.width), y = at(o.y * s + p.y + uy * .35, p.y, p.height); mice.moveCursor(x, y); paw = { ...paw, x, y, ux, uy, at: now }; activity.expect(screen.getCursorScreenPoint());
+  });
+  ipcMain.on('track', (_e, { who, id }) => { if (who in tracked) tracked[who] = id || 0; lr = '-'; });
+  ipcMain.on('panel', (_e, page) => openPanel(page)); ipcMain.on('status', (_e, d) => tell('status', d)); ipcMain.on('act', (_e, d) => { if (userHidden) { userHidden = false; show(); trayMenu(); } send('act', d); });
+  ipcMain.on('site', () => shell.openExternal('https://github.com/RaymonDev/desktop-cat'));
+  ipcMain.handle('photo', async (_e, { data, how, name }) => { // a picture of your cats, only where you say
+    const png = Buffer.from(data); if (how === 'copy') { await clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]); return true; }
+    const r = await dialog.showSaveDialog(panel, { defaultPath: path.join(app.getPath('pictures'), name + '.png'), filters: [{ name: 'PNG', extensions: ['png'] }] }); if (r.canceled || !r.filePath) return false; fs.writeFileSync(r.filePath, png); return true;
+  });
   ipcMain.on('set', (_e, o) => set(o));
   ipcMain.on('bye', () => { quitting = true; app.quit(); });
-  ipcMain.handle('init', () => ({ settings, geometry: geometry(), es: es(), windows: WIN, packaged: app.isPackaged }));
+  ipcMain.handle('init', () => ({ settings, geometry: geometry(), lang: sys, windows: WIN, packaged: app.isPackaged, version: app.getVersion() }));
+  ipcMain.handle('startup', (_e, on) => (on === undefined ? startup.get() : startup.set(!!on)));
   ipcMain.handle('idle', () => (STEALTH ? 0 : powerMonitor.getSystemIdleTime()));
   ipcMain.handle('icons', () => (settings.icons && icons.usable() ? icons.list().map((o) => ({ i: o.i, ...toLocal({ x: o.x, y: o.y, w: icons.pitch(), h: 0 }) })) : []));
   ipcMain.handle('icon-move', (_e, o) => { // o: { i, x, y } in local DIPs
@@ -87,13 +114,14 @@ function main() {
 
   function trayIcon() { const src = nativeImage.createFromPath(path.join(__dirname, '../../build/icon.png')); if (!MAC) return src.resize({ width: 32, height: 32 }); const im = nativeImage.createEmpty(); for (const k of [1, 2]) im.addRepresentation({ scaleFactor: k, width: 18 * k, height: 18 * k, buffer: src.resize({ width: 18 * k, height: 18 * k, quality: 'best' }).toPNG() }); return im; }
   function trayMenu() {
-    if (!tray) return; const t = (a, b) => (es() ? a : b), n = settings.name;
+    if (!tray) return; const t = (a, b) => (lang() === 'ca' ? a : b), n = names();
     tray.setContextMenu(Menu.buildFromTemplate([
-      { label: t(`Llamar a ${n}`, `Call ${n}`), accelerator: 'Ctrl+Alt+C', click: () => { userHidden = false; show(); send('do', 'call'); } },
-      { label: userHidden ? t(`Mostrar a ${n}`, `Show ${n}`) : t(`Esconder a ${n}`, `Hide ${n}`), click: () => { userHidden = !userHidden; show(); trayMenu(); } },
-      { label: t('Menú completo…', 'All options…'), click: () => { userHidden = false; show(); send('do', 'menu'); } },
-      ...(WIN ? [{ type: 'separator' }, { label: t('Recolocar mis iconos', 'Put my icons back'), click: () => restoreIcons() }] : []),
-      { type: 'separator' }, { label: t('Adiós, hasta luego', 'Goodbye for now'), click: () => { if (hidden || userHidden) { quitting = true; app.quit(); } else send('do', 'bye'); } },
+      { label: t(`Crida ${n}`, `Call ${n}`), accelerator: 'Ctrl+Alt+C', click: () => { userHidden = false; show(); send('do', 'call'); } },
+      { label: userHidden ? t(`Mostra ${n}`, `Show ${n}`) : t(`Amaga ${n}`, `Hide ${n}`), click: () => { userHidden = !userHidden; show(); trayMenu(); } },
+      { label: t('Obre Desktop Cat…', 'Open Desktop Cat…'), click: () => openPanel() },
+      { label: t('Sons', 'Sounds'), type: 'checkbox', checked: settings.sound, click: (i) => set({ sound: i.checked }) }, { label: t('Rum-rum de fons', 'Background purr'), type: 'checkbox', checked: settings.purr, click: (i) => set({ purr: i.checked }) },
+      ...(WIN ? [{ type: 'separator' }, { label: t('Torna les meves icones al seu lloc', 'Put my icons back'), click: () => restoreIcons() }] : []),
+      { type: 'separator' }, { label: t('Adeu, fins després', 'Goodbye for now'), click: () => { if (hidden || userHidden) { quitting = true; app.quit(); } else send('do', 'bye'); } },
     ]));
   }
 
@@ -111,12 +139,12 @@ function main() {
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); win.webContents.on('will-navigate', (e) => e.preventDefault());
     if (!app.isPackaged) win.webContents.on('console-message', (e) => console.log('[cat]', e.message));
     await win.loadFile(path.join(__dirname, '../../build/index.html'));
-    place(display); show(); settings.visits++; settings.met ||= new Date().toISOString(); save();
+    place(display); show(); startup.refresh(); settings.visits++; settings.met ||= new Date().toISOString(); save();
     const reg = () => place(screen.getAllDisplays().find((d) => d.id === display.id) || screen.getPrimaryDisplay());
     for (const e of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(e, () => setTimeout(reg, 300));
-    if (!STEALTH) try { tray = new Tray(trayIcon()); tray.setToolTip(settings.name); trayMenu(); tray.on('click', () => { userHidden = false; show(); trayMenu(); send('do', 'call'); }); } catch (e) { console.error(e); }
+    if (!STEALTH) try { tray = new Tray(trayIcon()); tray.setToolTip(names()); trayMenu(); tray.on('click', () => { userHidden = false; show(); trayMenu(); send('do', 'call'); }); } catch (e) { console.error(e); }
     if (!STEALTH) globalShortcut.register('Control+Alt+C', () => { userHidden = false; show(); trayMenu(); send('do', 'call'); });
     setInterval(tick, 8); setInterval(world, 110); world(); if (STEALTH) { const note = (f, v) => fs.writeFileSync(path.join(app.getPath('userData'), f), String(v)); note('ready', process.uptime()); setTimeout(async () => { try { note('frames', await win.webContents.executeJavaScript('__frames()')); } catch (e) { note('frames', e); } }, 4000); }
-    if (!app.isPackaged && process.env.DCAT_SCRIPT) require(path.resolve(process.env.DCAT_SCRIPT))({ app, win, screen, win32, icons, moved, settings, get display() { return display; }, quit: () => { quitting = true; app.quit(); } });
+    if (!app.isPackaged && process.env.DCAT_SCRIPT) require(path.resolve(process.env.DCAT_SCRIPT))({ app, win, screen, win32, icons, moved, settings, mice, activity, openPanel, get panel() { return panel; }, get display() { return display; }, quit: () => { quitting = true; app.quit(); } });
   });
 }

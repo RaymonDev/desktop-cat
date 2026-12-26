@@ -15,6 +15,8 @@ const IsIconic = f(user32, 'int __stdcall IsIconic(intptr h)');
 const GetWindowLong = f(user32, 'int32 __stdcall GetWindowLongW(intptr h, int i)');
 const GetWindowRect = f(user32, 'int __stdcall GetWindowRect(intptr h, _Out_ RECT *r)');
 const GetClassName = f(user32, 'int __stdcall GetClassNameW(intptr h, _Out_ uint16_t *b, int n)');
+const GetCursorPos = f(user32, 'int __stdcall GetCursorPos(_Out_ POINT *p)');
+const SetCursorPos = f(user32, 'int __stdcall SetCursorPos(int x, int y)');
 const GetForegroundWindow = f(user32, 'intptr __stdcall GetForegroundWindow()');
 const GetAsyncKeyState = f(user32, 'int16 __stdcall GetAsyncKeyState(int k)');
 const GetSystemMetrics = f(user32, 'int __stdcall GetSystemMetrics(int i)');
@@ -37,13 +39,14 @@ const cloaked = (h) => { const v = [0]; return DwmGetInt(h, 14, v, 4) === 0 && v
 const SHELL = new Set(['Shell_TrayWnd', 'Shell_SecondaryTrayWnd', 'Progman', 'WorkerW', 'Windows.UI.Core.CoreWindow', 'XamlExplorerHostIslandWindow', 'TopLevelWindowForOverflowXamlIsland']);
 
 // Real application windows, topmost first, in physical pixels.
-function listWindows(ownPid) {
+// ours: a window of this app that counts as one of yours, to sit on.
+function listWindows(ownPid, ours) {
   const out = []; let h = N(GetTopWindow(0));
   for (let i = 0; h && i < 2000; i++, h = N(GetWindow(h, 2))) {
     if (!IsWindowVisible(h) || IsIconic(h)) continue;
     const ex = GetWindowLong(h, -20); if ((ex & 0x80 && !(ex & 0x40000)) || ex & 0x20) continue; // tool / click-through windows
     const r = frame(h); if (!r || r.w < 140 || r.h < 70 || cloaked(h)) continue;
-    const pid = [0]; GetWindowThreadProcessId(h, pid); if (pid[0] === ownPid || SHELL.has(className(h))) continue;
+    const pid = [0]; GetWindowThreadProcessId(h, pid); if ((pid[0] === ownPid && h !== ours) || SHELL.has(className(h))) continue;
     out.push({ id: h, ...r });
   }
   return out;
@@ -53,19 +56,25 @@ const track = (h) => (IsWindow(h) && IsWindowVisible(h) && !IsIconic(h) && !cloa
 // Is the (primary) mouse button still down? Only asked while you are carrying something.
 const holding = () => (GetAsyncKeyState(GetSystemMetrics(23) ? 2 : 1) & 0x8000) !== 0;
 
+// The cursor in physical pixels, whether any mouse button is down, and a paw on it.
+const cursor = () => { const p = {}; return GetCursorPos(p) ? p : { x: 0, y: 0 }; };
+const pressing = () => [1, 2, 4].some((k) => GetAsyncKeyState(k) & 0x8000);
+const moveCursor = (x, y) => SetCursorPos(x, y);
+
 // The window you are working in (null while it is the cat's own menu).
 function foreground(ownPid) { const h = N(GetForegroundWindow()), pid = [0]; if (h) GetWindowThreadProcessId(h, pid); return pid[0] === ownPid ? null : h; }
 
 // Notices *that* you are typing, never what: Windows only tells us the time of the last
 // input, and input that doesn't move the cursor is a key, a click or the wheel.
 class Activity {
-  constructor(clock = () => { const o = { cbSize: 8, dwTime: 0 }; return GetLastInputInfo(o) ? o.dwTime : 0; }) { this.clock = clock; this.n = 0; this.movedAt = 0; }
+  constructor(clock = () => { const o = { cbSize: 8, dwTime: 0 }; return GetLastInputInfo(o) ? o.dwTime : 0; }) { this.clock = clock; this.n = 0; this.movedAt = 0; this.usedAt = 0; }
   sample(cursor, now = Date.now()) { // the clock is read before the cursor, so a move can't pass for a key
     const t = this.clock(), c = cursor(); if (t === this.t) return c; const first = this.t === undefined; this.t = t;
-    if (c.x !== this.x || c.y !== this.y) { this.x = c.x; this.y = c.y; this.movedAt = now; } else if (!first && now - this.movedAt > 150) this.n++;
+    if (c.x !== this.x || c.y !== this.y) { this.x = c.x; this.y = c.y; this.movedAt = now; } else if (!first && now - this.movedAt > 150) { this.n++; this.usedAt = now; }
     return c;
   }
   take() { const n = this.n; this.n = 0; return n; }
+  expect(c) { this.x = c.x; this.y = c.y; } // the cat moved the cursor, not you
 }
 
 // A borderless window covering a whole monitor: a game, a video, a presentation.
@@ -106,4 +115,4 @@ class DesktopIcons {
   }
   move(i, x, y) { if (!this.find()) return false; const o = {}; GetWindowRect(this.lv, o); x = Math.round(x - o.left); y = Math.round(y - o.top); if (x < 0 || y < 0 || x > 32767 || y > 32767) return false; return !!this.send(LVM.SETPOS, i, (y << 16) | (x & 0xffff)); }
 }
-module.exports = { listWindows, track, holding, foreground, fullscreenRect, Activity, DesktopIcons };
+module.exports = { listWindows, track, holding, cursor, pressing, moveCursor, foreground, fullscreenRect, Activity, DesktopIcons };
