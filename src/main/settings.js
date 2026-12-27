@@ -5,7 +5,7 @@ const CATS = [
   { in: false, name: 'Nori', coat: 'tuxedo', wear: 'none', sex: '', nature: 'sleepy', fur: null },
   { in: false, name: 'Tofu', coat: 'calico', wear: 'bow', sex: '', nature: 'shy', fur: null },
 ];
-const REST = { size: .55, sound: true, purr: false, purrVol: .5, things: [], shelf: {}, nextGift: 0, lang: 'auto', icons: true, paws: true, hideFullscreen: true, private: false, pets: 0, visits: 0, met: null };
+const REST = { size: .55, sound: true, vol: .6, purr: false, purrVol: .5, things: [], shelf: {}, nextGift: 0, lang: 'auto', icons: true, paws: true, hideFullscreen: true, private: false, pets: 0, visits: 0, met: null };
 
 // saved: whatever was in the file, also from the days when there were at most two cats.
 function load(saved) {

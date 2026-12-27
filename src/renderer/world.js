@@ -129,7 +129,8 @@ export class World {
   *wander() { const S = this.surf; for (let i = rnd(1, 3) | 0; i >= 0 && this.surf === S; i--) { yield* this.walkTo(rnd(S.x1, S.x2), rnd(44, 74)); this.lookAt = chance(.5) ? this.glance() : null; yield rnd(.4, 1.6); } }
   glance() { const x = this.cat.x + rnd(-400, 400), y = this.cat.y - rnd(20, 420); return () => [x, y]; }
   *hang() { yield* this.sit(rnd(1.5, 4)); if (chance(.5)) { this.lookAt = this.glance(); yield rnd(.8, 2); this.lookAt = null; } if (chance(.18)) yield* this.meow(); yield rnd(2, 6); }
-  *meow(v = .8) { this.cat.play('meow', .6, ACTS.meow); play('meow', v); yield .8; }
+  *meow(v) { yield this.say(v) + .2; }
+  say(v = .8) { const s = clamp(play('meow', v, this.n), .6, 1.2); this.cat.play('meow', s, (p, t) => ACTS.meow(p, t * .6 / s)); return s; } // the mouth is open for as long as the voice lasts
   *stretch() { this.cat.set('stand'); yield .4; this.cat.set('stretch', {}, 6.5); yield 1.7; this.cat.set('stand', {}, 8); yield .5; if (chance(.6)) { this.cat.set('sit'); yield .5; this.cat.play('yawn', 1.95, ACTS.yawn); yield 2.1; } }
   *loaf() { this.cat.set('loaf', {}, 8); yield rnd(3, 6); this.lookAt = chance(.4) ? this.glance() : null; yield rnd(4, 12); }
   *nap(secs, down, here) { // down: he is lying there already. here: not in his bed

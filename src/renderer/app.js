@@ -1,11 +1,11 @@
 import { World } from './world.js';
 import { Menu } from './menu.js';
 import { act, status } from './acts.js';
-import { initAudio, setSound, purr, ambient } from './audio.js';
+import { initAudio, setSound, purr, ambient, play } from './audio.js';
 
-const desk = window.desk;
+const desk = window.desk, hear = (s) => setSound(s.sound ? s.vol : 0);
 (async () => {
-  const init = await desk.ask('init'); initAudio().then(() => hum(), (e) => console.log('audio', String(e))); setSound(init.settings.sound);
+  const init = await desk.ask('init'); initAudio().then(() => hum(), (e) => console.log('audio', String(e))); hear(init.settings);
   // One world per cat, and only for the cats that are in. The first of them looks after the toys.
   const stage = document.getElementById('stage'), line = (who) => ({ ask: desk.ask, send: (ch, d) => desk.send(ch, ch === 'track' ? { who, id: d } : d) });
   const cats = []; let paused = false, hot = null, geo = init.geometry, held = null; const drop = (c) => { c.el.remove(); for (const f of c.fx) f.el.remove(); cats.splice(cats.indexOf(c), 1); };
@@ -14,7 +14,8 @@ const desk = window.desk;
     if (o.in && !b) new World(stage, line(n), s, geo, cats, n); else if (!o.in && b && !b.dismissed) { b.dismissed = true; b.do(b.hidden ? b.goneNow() : b.leave2()); }
   });
   let now = init.settings; const hum = () => ambient(now.purr && !paused ? now.purrVol : 0);
-  const apply = (s) => { now = s; for (const c of cats) c.applySettings(s); setSound(s.sound); company(s); hum(); menu.speak(s, init.lang); }; company(init.settings); const menu = new Menu(document.getElementById('ui'), cats, desk, apply); menu.speak(init.settings, init.lang);
+  let sampleT; const sample = () => { clearTimeout(sampleT); sampleT = setTimeout(() => play('meow', .8, (cats.find((c) => c.menuOpen) || cats[0]).n), 200); }; // as loud as this
+  const apply = (s) => { const was = now; now = s; for (const c of cats) c.applySettings(s); hear(s); if (s.sound && (!was.sound || s.vol !== was.vol)) sample(); company(s); hum(); menu.speak(s, init.lang); }; company(init.settings); const menu = new Menu(document.getElementById('ui'), cats, desk, apply); menu.speak(init.settings, init.lang);
   desk.on('tick', (d) => cats.forEach((c) => c.tick({ x: d.x, y: d.y, r: d.r[c.n], id: d.id[c.n] }))); desk.on('world', (l) => cats.forEach((c) => c.setWindows(l))); desk.on('work', (d) => cats.forEach((c) => c.setWork(d))); desk.on('settings', apply);
   desk.on('geometry', (g) => { geo = g; const who = cats.find((c) => c.crossing); for (const c of cats) c.setGeometry(g, !!who && who !== c); });
   desk.on('pause', (p) => { paused = p; purr(0); hum(); last = performance.now(); });

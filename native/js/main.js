@@ -5,7 +5,7 @@ import { World } from '../../src/renderer/world.js';
 import { Menu } from './menu.js';
 import { motion } from './stage.js';
 import { act, status } from '../../src/renderer/acts.js';
-import { setSound, purr, ambient } from './audio.js';
+import { setSound, purr, ambient, play } from './audio.js';
 import { load } from '../../src/main/settings.js';
 import { system, langOf, article } from '../../src/main/lang.js';
 
@@ -52,7 +52,8 @@ const line = (who) => ({ ask: (ch, d) => Promise.resolve(ASK[ch](d)), send: (ch,
 
 // ---- settings and the window ---------------------------------------------------
 const hum = () => ambient(settings.purr && !paused ? settings.purrVol : 0), tell = (ch, d) => { if (N.panelOpen()) N.toPanel(JSON.stringify({ ch, d })); };
-function set(o) { settings = { ...settings, ...o }; save(); if ('private' in o) N.private(!!settings.private); if ('icons' in o && !o.icons) restoreIcons(); if ('cats' in o || 'lang' in o) N.tip(names()); for (const c of cats) c.applySettings(settings); setSound(settings.sound); company(); hum(); menu.speak(settings, sys); if (!('pets' in o)) tell('settings', settings); }
+const hear = () => setSound(settings.sound ? settings.vol : 0); let sampleT; const sample = () => { cancel(sampleT); sampleT = later(() => play('meow', .8, (cats.find((c) => c.menuOpen) || cats[0]).n), 200); }; // as loud as this
+function set(o) { const was = settings; settings = { ...settings, ...o }; save(); hear(); if (settings.sound && (!was.sound || settings.vol !== was.vol)) sample(); if ('private' in o) N.private(!!settings.private); if ('icons' in o && !o.icons) restoreIcons(); if ('cats' in o || 'lang' in o) N.tip(names()); for (const c of cats) c.applySettings(settings); company(); hum(); menu.speak(settings, sys); if (!('pets' in o)) tell('settings', settings); }
 function openPanel(page) { if (userHidden) { userHidden = false; show(); } N.panel(page || '', lang()); }
 const PANEL = { init: () => ({ settings, geometry: geo, lang: sys, windows: true, packaged: true, version: N.version() }), startup: (on) => (on == null ? N.startup() : N.setStartup(!!on)), 'icons-restore': restoreIcons };
 
@@ -69,7 +70,7 @@ const call = () => { userHidden = false; show(); all('call'); };
 function show() { const off = hidden || userHidden || locked || asleep; if (off === paused) return; paused = off; shown.app = !off; visible(); purr(0); hum(); if (off) { menu.close(); up(); setHot(false); } last = N.now(); N.commit(); }
 function quit() { restoreIcons(); saveNow(); N.quit(); }
 
-read(); display = screens.find((d) => d.main) || screens[0]; N.stage(display.l, display.t, display.s); geo = geometry(); setSound(settings.sound); if (settings.private) N.private(true);
+read(); display = screens.find((d) => d.main) || screens[0]; N.stage(display.l, display.t, display.s); geo = geometry(); hear(); if (settings.private) N.private(true);
 const menu = new Menu(cats, { send: (ch, d) => { if (ch === 'panel') openPanel(d); } }, set); menu.speak(settings, sys); company();
 settings.visits++; settings.met ||= new Date().toISOString(); save(); N.tip(names()); if (N.startup()) N.setStartup(true); hum();
 

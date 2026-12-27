@@ -69,7 +69,7 @@ fn install(ctx: &Ctx) -> Result<()> {
         "z": |id: u32, z: i32| app().layers.set_z(id, z), "show": |id: u32, on: bool| app().layers.set_show(id, on), "drop": |id: u32| { let a = app(); a.layers.drop(id); a.seen.remove(&id); }, "visible": |on: bool| { let l = &mut app().layers; if l.visible != on { l.visible = on; l.moved_all(); } }, "commit": || { let t = shell::now(); app().layers.commit(); app().spent[1] += shell::now() - t; }, "private": |on: bool| { app().layers.set_private(on); },
     }
     f! { // sounds, time, files
-        "purr": audio::purr, "hum": audio::hum, "play": |s: String, v: f64| audio::play(&s, v), "soundReady": || audio::ready(), "solo": |s: String, n: usize| audio::solo(&s, n), "now": shell::now, "stealth": || app().unseen, "languages": win::languages, "readSettings": || std::fs::read_to_string(app().dir.join("settings.json")).unwrap_or_default(),
+        "purr": audio::purr, "hum": audio::hum, "purring": audio::purring, "play": audio::play, "soundReady": || audio::ready(), "now": shell::now, "stealth": || app().unseen, "languages": win::languages, "readSettings": || std::fs::read_to_string(app().dir.join("settings.json")).unwrap_or_default(),
         "writeSettings": |s: String| { let d = &app().dir; let _ = std::fs::create_dir_all(d); let t = d.join("settings.json.new"); if std::fs::write(&t, s).is_ok() { let _ = std::fs::rename(&t, d.join("settings.json")); } }, "version": || option_env!("DCAT_VERSION").unwrap_or(env!("CARGO_PKG_VERSION")), "log": |s: String| shell::log(&s), "quit": || app().quit = true,
     }
     f! { // your desktop
@@ -82,7 +82,7 @@ fn install(ctx: &Ctx) -> Result<()> {
     if app().stealth.is_some() { f! { // only for tests
         "dump": |id: u32, p: String| { if let Some(s) = app().layers.get(id) { let b = unsafe { std::slice::from_raw_parts(s.art.bits, (s.art.w * s.art.hgt * 4) as usize) }; let mut o = vec![]; for v in [s.art.w, s.art.hgt] { o.extend((v as u32).to_le_bytes()); } o.extend(b); let _ = std::fs::write(p, o); } },
         "snapshot": |p: String, w: u32, h: u32| { let mut o = vec![]; for v in [w, h] { o.extend(v.to_le_bytes()); } o.extend(app().layers.snapshot(w, h)); let _ = std::fs::write(p, o); },
-        "memory": || app().mem, "drawn": || app().seen.values().map(|s| s.drawn as f64).sum::<f64>(), "skipped": || app().seen.values().map(|s| s.skipped as f64).sum::<f64>(), "spent": || { let a = app(); let s = std::mem::take(&mut a.spent); let (k, u) = crate::times(); let o = [s[0], s[1], s[2], k - a.was[0], u - a.was[1]]; a.was = [k, u]; o.map(|v| v.round()).to_vec() }, "write": |p: String, s: String| { let _ = std::fs::write(p, s); },
+        "memory": || app().mem, "drawn": || app().seen.values().map(|s| s.drawn as f64).sum::<f64>(), "skipped": || app().seen.values().map(|s| s.skipped as f64).sum::<f64>(), "spent": || { let a = app(); let s = std::mem::take(&mut a.spent); let (k, u) = crate::times(); let o = [s[0], s[1], s[2], k - a.was[0], u - a.was[1]]; a.was = [k, u]; o.map(|v| v.round()).to_vec() }, "write": |p: String, s: String| { let _ = std::fs::write(p, s); }, "render": |p: String, n: usize| { let _ = std::fs::write(p, audio::render(n).iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>()); },
     } }
     ctx.globals().set("N", n)?; ctx.eval::<(), _>("globalThis.console={log:(...a)=>N.log(a.join(' '))};globalThis.performance={now:N.now};")
 }

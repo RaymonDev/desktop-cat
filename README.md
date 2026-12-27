@@ -145,14 +145,14 @@ There are eight coats, and an editor to make your own cat: the pattern, every co
   <img src="docs/app.png" width="100%" alt="The window, with four cats: name, character, coat and outfit of the one that is selected">
 </p>
 
-<img src="docs/menu.png" width="340" align="right" alt="The menu of a cat, with its games">
+<img src="docs/menu.png" width="340" align="right" alt="The menu of a cat, with its games and the volume">
 
-Right-click a cat for the quick things: call it, play, feed it, put it to bed. **Open Desktop Cat** takes you to the window, where you will find:
+Right-click a cat for the quick things: call it, play, feed it, put it to bed, or turn the sounds up and down. **Open Desktop Cat** takes you to the window, where you will find:
 
 - the **cats**: name, character, coat and outfit
 - every **game**, for one of them or for everyone
 - the **furniture**, the **treasures** and the **photos**
-- the **settings**: four sizes, sounds, a soft purr in the background to concentrate, what the cats may touch, whether they start with the computer, and the language (English or Catalan)
+- the **settings**: four sizes, the sounds and how loud they are, a soft purr in the background to concentrate, what the cats may touch, whether they start with the computer, and the language (English or Catalan)
 
 To say goodbye, choose it in that menu or in the tray icon. They say bye and walk off the screen.
 
