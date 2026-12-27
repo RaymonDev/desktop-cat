@@ -9,22 +9,11 @@ import { duo } from './duo.js';
 import { notice, PLAY } from './notice.js';
 import { paws } from './paws.js';
 import { home } from './home.js';
+import { sprite, catEl, stage } from './stage.js';
 import { nature, NATURES } from './nature.js';
 
 const G = 1900, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.random() * a.length | 0], chance = (p) => Math.random() < p;
-const CW = 210, UP = 158, DOWN = 44; // cat canvas, in cat units
 const ON_PERCH = new Set(['hang', 'groom', 'loaf', 'nap', 'stretch', 'down', 'climb', 'doze']); // what there is room for on top of a scratching post
-
-export const LOOK = { sharp: 4 }; const dots = () => Math.min(LOOK.sharp, window.devicePixelRatio || 1); // pixels drawn for each one you see
-const PEN = { willReadFrequently: true }; // small pictures made of many strokes: quicker for the processor than for a graphics card
-
-function sprite(w, h, ox, oy, draw, scale, z = 1) {
-  const el = document.createElement('canvas'), d = dots(); el.width = Math.ceil(w * scale * d); el.height = Math.ceil(h * scale * d);
-  el.style.cssText = `width:${w * scale}px;height:${h * scale}px;transform-origin:${ox * scale}px ${oy * scale}px;z-index:${z}`;
-  const o = { el, x: 0, y: 0, rot: 0, sx: 1, sy: 1, a: 1, ox: ox * scale, oy: oy * scale, paint(fn = draw) { const g = el.getContext('2d', PEN); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, el.width, el.height); g.setTransform(d * scale, 0, 0, d * scale, ox * d * scale, oy * d * scale); fn(g); },
-    put() { el.style.transform = `translate3d(${o.x - o.ox}px,${o.y - o.oy}px,0) rotate(${o.rot}rad) scale(${o.sx},${o.sy})`; el.style.opacity = o.a; } };
-  o.paint(); return o;
-}
 
 export class World {
   // all: every cat there is, up to four. They share toys, windows and clock. n: which one of settings.cats he is.
@@ -33,7 +22,7 @@ export class World {
     this.root = root; this.desk = desk; this.settings = settings; this.geo = geo; this.windows = []; this.surfaces = [];
     this.cat = new Cat(); this.cat.x = geo.w / 2; this.cat.y = geo.floor; this.vx = this.vy = 0; this.mode = 'ground'; this.goal = null; this.lookAt = null; this.attention = 1;
     this.mouse = { x: -999, y: -999, vx: 0, vy: 0, still: 0 }; this.props = first ? first.props : new Set(); this.fx = []; this.wait = 0; this.brain = null; this.energy = .8; this.petT = 0; this.petAcc = 0; this.t = first ? first.t : 0; this.hidden = true; this.last = ''; this.idle = 0; this.fg = 0; this.keys = 0; this.keyT = -99; this.read = 0; this.watchT = 0; this.ghostT = 0; this.huntT = -99; this.wig = 0; this.sink = new Spring(13, .72); this.seek = null;
-    this.el = document.createElement('canvas'); this.el.className = 'cat'; root.append(this.el); this.applySettings(settings); if (first) this.windows = first.windows; this.rebuild(); this.brain = first ? this.arrive2() : this.arrive();
+    this.el = catEl(root, this); this.applySettings(settings); if (first) this.windows = first.windows; this.rebuild(); this.brain = first ? this.arrive2() : this.arrive();
   }
   get lead() { return this.all[0] === this; } // the one who takes care of the toys
   rest() { return this.all.filter((w) => w !== this && !w.gone); }
@@ -322,7 +311,7 @@ export class World {
   *quit() { this.gone = true; if (this.all.every((w) => w.gone)) this.desk.send('bye'); for (;;) yield 9; }
 
   // ---- little things that float ---------------------------------------------
-  puff(draw, w, x, y, o) { if (this.fx.length > 90) return; const s = Object.assign(sprite(w, w, w / 2, w / 2, draw, this.cat.scale, 9), { x, y, vx: 0, vy: 0, g: 0, life: 1.4, t: 0, vr: 0, grow: .25, wob: 0 }, o); this.fx.push(s); this.root.append(s.el); s.put(); }
+  puff(draw, w, x, y, o) { if (this.fx.length > 90) return; const s = Object.assign(sprite(w, w, w / 2, w / 2, draw, this.cat.scale, 9, this), { x, y, vx: 0, vy: 0, g: 0, life: 1.4, t: 0, vr: 0, grow: .25, wob: 0 }, o); this.fx.push(s); this.root.append(s.el); s.put(); }
   headPos() { const c = this.cat, p = c.final; return [c.x + p.Hx * c.scale * (c.dir ?? 1), c.y + (p.Hy + this.sink.x) * c.scale]; }
   heart(n = 1) { const [x, y] = this.headPos(); for (let i = 0; i < n; i++) this.puff((g) => A.heart(g, 0, 0, .95), 26, x + rnd(-22, 22), y - 30 * this.cat.scale, { vy: -rnd(34, 52), wob: rnd(5, 10), life: 1.7, rot: rnd(-.2, .2) }); }
   glyph(ch, size, o) { const [x, y] = this.headPos(); this.puff((g) => { g.font = `800 ${size}px 'Segoe UI', sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 4.4; g.strokeStyle = '#5a3423'; g.strokeText(ch, 0, 0); g.fillStyle = '#fff3dc'; g.fillText(ch, 0, 0); }, 34, x + o.dx * this.cat.dir, y + o.dy, o); }
@@ -398,15 +387,6 @@ export class World {
     }
     this.fx = this.fx.filter((f) => { f.t += dt; const u = f.t / f.life; if (u >= 1) { f.el.remove(); return false; } f.vy += f.g * dt; if (f.drag) { const k = Math.exp(-dt * f.drag); f.vx *= k; f.vy *= k; } f.x += (f.vx + Math.sin(f.t * 4) * f.wob) * dt; f.y += f.vy * dt; if (f.bounce && f.y > f.bounce) { f.y = f.bounce; f.vy *= -.35; f.vx *= .6; f.vr *= .4; } f.rot += f.vr * dt; const s = Math.min(1, f.t / Math.max(.001, f.grow)); f.sx = f.sy = s < 1 ? s * (1.7 - .7 * s) : 1; f.a = u > .7 ? (1 - u) / .3 : 1; return true; });
   }
-  render(redraw = true) { // or only put him where he is now, with the drawing he has
-    const c = this.cat, s = c.scale, d = dots(), key = s + '|' + d; if (key !== this.canvasKey) { this.canvasKey = key; this.el.width = Math.ceil(CW * s * d); this.el.height = Math.ceil((UP + DOWN) * s * d); this.el.style.width = CW * s + 'px'; this.el.style.height = (UP + DOWN) * s + 'px'; }
-    this.el.style.display = this.hidden ? 'none' : ''; const g = this.el.getContext('2d', PEN); if (redraw) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.el.width, this.el.height); }
-    if (!this.hidden) { const px = Math.round((c.x - CW * s / 2) * d) / d, py = Math.round((c.y - UP * s) * d) / d; this.el.style.transform = `translate3d(${px}px,${py}px,0)`; if (redraw) this.sketch(g, d, px, py); }
-    if (this.lead) for (const o of this.props) o.put(); for (const f of this.fx) f.put();
-  }
-  sketch(g, d, px, py) {
-    const c = this.cat, s = c.scale; g.setTransform(d, 0, 0, d, (c.x - px) * d, (c.y - py) * d); const down = this.sink.x, cut = this.rim != null || Math.abs(down) > .3; if (cut) { g.save(); if (down > 0 || this.rim != null) { g.beginPath(); g.rect(-CW, -UP * 2, CW * 2, UP * 2 + (this.rim != null ? this.rim - c.y : 0)); g.clip(); } g.translate(0, down * s); } const b = this.boxProp; if (b) { c.squash.x = 0; const v = clamp(b.spring.x, -.3, .3); c.draw(g, this.wearF, (q) => { q.save(); q.scale(1 + v * .7, 1 - v); A.boxBack(q); q.restore(); }, (q) => { q.save(); q.scale(1 + v * .7, 1 - v); A.boxFront(q); q.restore(); }); } else c.draw(g, this.wearF); if (cut) g.restore();
-  }
   get calm() { return this.mode === 'ground' && !this.goal && !this.petting && this.cat.speed < 1 && !this.fx.length && !this.cat.act && Math.abs(this.sink.v) < 2 && ![...this.props].some((o) => o.fly || o.rope || o.vx || (o.vy && !o.rest) || o.held); }
 
   // ---- hands ----------------------------------------------------------------
@@ -433,4 +413,5 @@ export class World {
   *shyly() { this.cat.set('shy', {}, 12); this.heart(); yield 1.8; yield* this.sit(1.5); }
 }
 
-Object.assign(World.prototype, games, duo, notice, paws, home, nature);
+Object.assign(World.prototype, stage, games, duo, notice, paws, home, nature);
+export { LOOK } from './stage.js';

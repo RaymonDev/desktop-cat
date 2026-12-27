@@ -164,7 +164,7 @@ To say goodbye, choose it in that menu or in the tray icon. They say bye and wal
 - **You always win.** When it gets hold of your cursor, a click, a key or a firm pull sets it free. It never touches it while you hold a button down, and *May move my cursor* turns it off.
 - **It hides when it should.** It leaves by itself when an app goes fullscreen, and the tray icon hides it instantly.
 - **Nobody else has to know.** *Invisible on screen share* keeps it on your screen but out of calls and recordings.
-- **It is light.** One cat or four, it uses about 100 to 110 MB of memory on Windows. The window takes some 45 MB more, only while it is open.
+- **It is light.** One cat or four, on Windows it uses about 5 MB of memory. The window takes some 100 MB more, only while it is open. The Mac and Linux versions are heavier for now.
 - **It is private.** It makes no network requests. It reads where your windows are, never their titles or contents. It notices *that* you are typing, never which keys.
 - **It is a bit naughty.** It may slide a desktop icon around. The icons go back when it leaves or when you choose *Tidy my icons now*, and you can turn this off.
 
@@ -187,7 +187,7 @@ On Windows it installs for your user only, without admin rights. Open it from th
 
 ## Build it yourself
 
-You need [Node.js](https://nodejs.org).
+You need [Node.js](https://nodejs.org) and, on Windows, [Rust](https://rustup.rs) with the C++ build tools its installer offers.
 
 ```
 npm install
@@ -196,7 +196,9 @@ npm run package    # Windows: dist/Desktop Cat, a folder you can just run
 npm run installer  # the installers for the system you are on, in dist
 ```
 
-There are no sprites or video: every cat is drawn in code, frame by frame, on a canvas.
+There are no sprites or video: every cat is drawn in code, frame by frame.
+
+The cats think in JavaScript, and that part is the same on every system. On Windows it runs inside a small native program written in Rust. On macOS and Linux it runs on Electron.
 
 | File in `src/renderer` | What is in it |
 | --- | --- |
@@ -208,6 +210,11 @@ There are no sprites or video: every cat is drawn in code, frame by frame, on a 
 | `home.js`, `home-art.js` | the furniture and the treasures |
 | `menu.js`, `panel/` | the menu on a cat, and the window |
 | `text.js` | every word, in each language |
+
+| Folder in `native` | What is in it, for Windows only |
+| --- | --- |
+| `src/` | the drawing and movement of the cat once more, in Rust, plus windows, sound and tray: a change to how a cat looks or moves goes in both |
+| `js/` | what replaces the files of the same name in `src/renderer` |
 
 The website is in `site/`. `node scripts/site.mjs` builds it into `docs/`.
 
